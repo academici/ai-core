@@ -25,6 +25,41 @@
       "id": "integer-overflow-i64",
       "input_json": "{\"big\": 9223372036854775808}",
       "expected_error_kind": "integer_out_of_range"
+    },
+    {
+      "id": "unpaired-high-surrogate",
+      "input_json": "{\"uri\": \"\\ud800\"}",
+      "expected_error_kind": "invalid_string"
+    },
+    {
+      "id": "unpaired-low-surrogate",
+      "input_json": "{\"uri\": \"\\udc00\"}",
+      "expected_error_kind": "invalid_string"
+    },
+    {
+      "id": "high-surrogate-bad-pair",
+      "input_json": "{\"uri\": \"\\ud800\\u0041\"}",
+      "expected_error_kind": "invalid_string"
+    },
+    {
+      "id": "float-overflow-positive",
+      "input_json": "{\"n\": 1e400}",
+      "expected_error_kind": "float_not_allowed"
+    },
+    {
+      "id": "float-overflow-negative",
+      "input_json": "{\"n\": -1e400}",
+      "expected_error_kind": "float_not_allowed"
+    },
+    {
+      "id": "nonstandard-nan",
+      "input_json": "{\"n\": NaN}",
+      "expected_error_kind": "invalid_json"
+    },
+    {
+      "id": "nonstandard-infinity",
+      "input_json": "{\"n\": Infinity}",
+      "expected_error_kind": "invalid_json"
     }
   ],
   "contract_negative_vectors": [
@@ -1094,6 +1129,697 @@
             ]
           }
         ]
+      }
+    },
+    {
+      "id": "digest-trailing-lf",
+      "schema": "digest.schema.json",
+      "reason": "digest with trailing LF newline must be rejected by both JSON Schema and typed parsers",
+      "payload": {
+        "schema_version": "v1",
+        "kind": "prompt",
+        "uri": "prompt://step/1",
+        "digest": "sha256:3ad88509c22006f01c0173f865d8b7f3cb44c53a18feef62817b7e951e5c5cdd\n"
+      }
+    },
+    {
+      "id": "advance-decision-timestamp-trailing-lf",
+      "schema": "advance_decision.schema.json",
+      "reason": "UTC timestamp with trailing LF newline must be rejected by both JSON Schema and typed parsers",
+      "payload": {
+        "schema_version": "v1",
+        "task_key": "T1",
+        "expected_state_version": 4,
+        "action": "run_stage",
+        "advance_rule": "A1",
+        "stage_id": "execute",
+        "round_no": 1,
+        "reason_codes": [
+          "READY_FOR_EXECUTION"
+        ],
+        "cause_refs": [
+          {
+            "kind": "task",
+            "id": "T1"
+          }
+        ],
+        "decided_at": "2026-12-15T10:00:00Z\n"
+      }
+    },
+    {
+      "id": "skill-bundle-key-trailing-lf",
+      "schema": "skill_bundle_manifest.schema.json",
+      "reason": "skill key with trailing LF newline must be rejected by both JSON Schema and typed parsers",
+      "payload": {
+        "schema_version": "v1",
+        "bundle_id": "orch-builtin",
+        "bundle_version": "0.1.0",
+        "publisher": "academici/orch",
+        "license": "MIT OR Apache-2.0",
+        "archive_digest": "sha256:84f823b69f6f32dc2c3babf7d469d2967e748fac51351cf59410a998266ddb17",
+        "skills": [
+          {
+            "key": "research-method\n",
+            "version": "1.0.0",
+            "path": "skills/research-method/SKILL.md",
+            "digest": "sha256:1707a6ba2c66d54d9afb11fee1e0af370e18b270135b7be4d35be6fdb2e77bee",
+            "license": "MIT",
+            "roles": [
+              "researcher",
+              "executor"
+            ],
+            "requires": []
+          },
+          {
+            "key": "review-checklist",
+            "version": "1.0.0",
+            "path": "skills/review-checklist/SKILL.md",
+            "digest": "sha256:0f5ddf004cda0e9e7efe0ec05135efbf66392d2608faa013b75b2c65378c8ff8",
+            "license": "Apache-2.0",
+            "roles": [
+              "reviewer"
+            ],
+            "requires": [
+              "research-method"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "execution-spec-step-extra-field",
+      "schema": "execution_spec.schema.json",
+      "reason": "additionalProperties: false inside ExecutionStepSpec",
+      "payload": {
+        "schema_version": "v1",
+        "spec_id": "spec-001",
+        "mode": "plan_compiled",
+        "origin": {
+          "source": "planner_revision",
+          "ref_id": "rev-42",
+          "revision_digest": "sha256:a69cb2fe1426f8fd2f2ba41f24ddc8186eacf52a7f45fa04ec8bf02f0724f817"
+        },
+        "tasks": [
+          {
+            "task_key": "T1",
+            "title": "Implement contract parser",
+            "depends_on": [],
+            "profile": "executor",
+            "instruction_ref": {
+              "schema_version": "v1",
+              "kind": "prompt",
+              "uri": "blob://instructions/T1.md",
+              "digest": "sha256:3ad88509c22006f01c0173f865d8b7f3cb44c53a18feef62817b7e951e5c5cdd"
+            },
+            "write_scope": [
+              "rust/src/**"
+            ],
+            "checks": [
+              "cargo test --lib"
+            ],
+            "review_required": true,
+            "steps": [
+              {
+                "step_id": "execute",
+                "kind": "agent_step",
+                "depends_on": [],
+                "profile": "executor",
+                "instruction_ref": {
+                  "schema_version": "v1",
+                  "kind": "prompt",
+                  "uri": "blob://instructions/T1.md",
+                  "digest": "sha256:3ad88509c22006f01c0173f865d8b7f3cb44c53a18feef62817b7e951e5c5cdd"
+                },
+                "checks": [
+                  "cargo test --lib"
+                ],
+                "optional": false,
+                "unknown_step_field": true
+              },
+              {
+                "step_id": "review",
+                "kind": "agent_review",
+                "depends_on": [
+                  "execute"
+                ],
+                "profile": "reviewer",
+                "instruction_text": "Verify contract parity and strict additionalProperties enforcement."
+              }
+            ],
+            "completion_conditions": [
+              {
+                "condition_id": "t1-checks",
+                "kind": "checks_passed",
+                "required": true,
+                "target": "cargo test --lib",
+                "description": "Rust library tests pass without warnings."
+              },
+              {
+                "condition_id": "t1-review",
+                "kind": "review_approved",
+                "required": true,
+                "target": "reviewer",
+                "description": "Independent reviewer approves task output."
+              }
+            ]
+          }
+        ],
+        "materials": [
+          {
+            "schema_version": "v1",
+            "kind": "artifact",
+            "uri": "blob://materials/spec.md",
+            "digest": "sha256:443eaedce89b9da9d06241e5260b6f73829d1a366965e0e545a7e03e35e4afb8"
+          }
+        ],
+        "limits": {
+          "max_attempts": 3,
+          "max_rework_rounds": 2,
+          "max_review_rounds": 2,
+          "timeout_seconds": 600
+        },
+        "spec_digest": "sha256:a69cb2fe1426f8fd2f2ba41f24ddc8186eacf52a7f45fa04ec8bf02f0724f817",
+        "completion_conditions": [
+          {
+            "condition_id": "run-all-tasks",
+            "kind": "all_tasks_succeeded",
+            "required": true,
+            "description": "Every scheduled task in the spec completes successfully."
+          },
+          {
+            "condition_id": "run-artifact",
+            "kind": "artifact_produced",
+            "required": true,
+            "target": "contracts-report",
+            "description": "Parity verification report is sealed as an artifact."
+          }
+        ]
+      }
+    },
+    {
+      "id": "execution-spec-step-invalid-kind",
+      "schema": "execution_spec.schema.json",
+      "reason": "unknown ExecutionStepKind enum value",
+      "payload": {
+        "schema_version": "v1",
+        "spec_id": "spec-001",
+        "mode": "plan_compiled",
+        "origin": {
+          "source": "planner_revision",
+          "ref_id": "rev-42",
+          "revision_digest": "sha256:a69cb2fe1426f8fd2f2ba41f24ddc8186eacf52a7f45fa04ec8bf02f0724f817"
+        },
+        "tasks": [
+          {
+            "task_key": "T1",
+            "title": "Implement contract parser",
+            "depends_on": [],
+            "profile": "executor",
+            "instruction_ref": {
+              "schema_version": "v1",
+              "kind": "prompt",
+              "uri": "blob://instructions/T1.md",
+              "digest": "sha256:3ad88509c22006f01c0173f865d8b7f3cb44c53a18feef62817b7e951e5c5cdd"
+            },
+            "write_scope": [
+              "rust/src/**"
+            ],
+            "checks": [
+              "cargo test --lib"
+            ],
+            "review_required": true,
+            "steps": [
+              {
+                "step_id": "execute",
+                "kind": "unknown_step_kind",
+                "depends_on": [],
+                "profile": "executor",
+                "instruction_ref": {
+                  "schema_version": "v1",
+                  "kind": "prompt",
+                  "uri": "blob://instructions/T1.md",
+                  "digest": "sha256:3ad88509c22006f01c0173f865d8b7f3cb44c53a18feef62817b7e951e5c5cdd"
+                },
+                "checks": [
+                  "cargo test --lib"
+                ],
+                "optional": false
+              },
+              {
+                "step_id": "review",
+                "kind": "agent_review",
+                "depends_on": [
+                  "execute"
+                ],
+                "profile": "reviewer",
+                "instruction_text": "Verify contract parity and strict additionalProperties enforcement."
+              }
+            ],
+            "completion_conditions": [
+              {
+                "condition_id": "t1-checks",
+                "kind": "checks_passed",
+                "required": true,
+                "target": "cargo test --lib",
+                "description": "Rust library tests pass without warnings."
+              },
+              {
+                "condition_id": "t1-review",
+                "kind": "review_approved",
+                "required": true,
+                "target": "reviewer",
+                "description": "Independent reviewer approves task output."
+              }
+            ]
+          }
+        ],
+        "materials": [
+          {
+            "schema_version": "v1",
+            "kind": "artifact",
+            "uri": "blob://materials/spec.md",
+            "digest": "sha256:443eaedce89b9da9d06241e5260b6f73829d1a366965e0e545a7e03e35e4afb8"
+          }
+        ],
+        "limits": {
+          "max_attempts": 3,
+          "max_rework_rounds": 2,
+          "max_review_rounds": 2,
+          "timeout_seconds": 600
+        },
+        "spec_digest": "sha256:a69cb2fe1426f8fd2f2ba41f24ddc8186eacf52a7f45fa04ec8bf02f0724f817",
+        "completion_conditions": [
+          {
+            "condition_id": "run-all-tasks",
+            "kind": "all_tasks_succeeded",
+            "required": true,
+            "description": "Every scheduled task in the spec completes successfully."
+          },
+          {
+            "condition_id": "run-artifact",
+            "kind": "artifact_produced",
+            "required": true,
+            "target": "contracts-report",
+            "description": "Parity verification report is sealed as an artifact."
+          }
+        ]
+      }
+    },
+    {
+      "id": "execution-spec-empty-steps",
+      "schema": "execution_spec.schema.json",
+      "reason": "tasks[0].steps requires minItems 1 when present",
+      "payload": {
+        "schema_version": "v1",
+        "spec_id": "spec-001",
+        "mode": "plan_compiled",
+        "origin": {
+          "source": "planner_revision",
+          "ref_id": "rev-42",
+          "revision_digest": "sha256:a69cb2fe1426f8fd2f2ba41f24ddc8186eacf52a7f45fa04ec8bf02f0724f817"
+        },
+        "tasks": [
+          {
+            "task_key": "T1",
+            "title": "Implement contract parser",
+            "depends_on": [],
+            "profile": "executor",
+            "instruction_ref": {
+              "schema_version": "v1",
+              "kind": "prompt",
+              "uri": "blob://instructions/T1.md",
+              "digest": "sha256:3ad88509c22006f01c0173f865d8b7f3cb44c53a18feef62817b7e951e5c5cdd"
+            },
+            "write_scope": [
+              "rust/src/**"
+            ],
+            "checks": [
+              "cargo test --lib"
+            ],
+            "review_required": true,
+            "steps": [],
+            "completion_conditions": [
+              {
+                "condition_id": "t1-checks",
+                "kind": "checks_passed",
+                "required": true,
+                "target": "cargo test --lib",
+                "description": "Rust library tests pass without warnings."
+              },
+              {
+                "condition_id": "t1-review",
+                "kind": "review_approved",
+                "required": true,
+                "target": "reviewer",
+                "description": "Independent reviewer approves task output."
+              }
+            ]
+          }
+        ],
+        "materials": [
+          {
+            "schema_version": "v1",
+            "kind": "artifact",
+            "uri": "blob://materials/spec.md",
+            "digest": "sha256:443eaedce89b9da9d06241e5260b6f73829d1a366965e0e545a7e03e35e4afb8"
+          }
+        ],
+        "limits": {
+          "max_attempts": 3,
+          "max_rework_rounds": 2,
+          "max_review_rounds": 2,
+          "timeout_seconds": 600
+        },
+        "spec_digest": "sha256:a69cb2fe1426f8fd2f2ba41f24ddc8186eacf52a7f45fa04ec8bf02f0724f817",
+        "completion_conditions": [
+          {
+            "condition_id": "run-all-tasks",
+            "kind": "all_tasks_succeeded",
+            "required": true,
+            "description": "Every scheduled task in the spec completes successfully."
+          },
+          {
+            "condition_id": "run-artifact",
+            "kind": "artifact_produced",
+            "required": true,
+            "target": "contracts-report",
+            "description": "Parity verification report is sealed as an artifact."
+          }
+        ]
+      }
+    },
+    {
+      "id": "execution-spec-completion-extra-field",
+      "schema": "execution_spec.schema.json",
+      "reason": "additionalProperties: false inside CompletionCondition",
+      "payload": {
+        "schema_version": "v1",
+        "spec_id": "spec-001",
+        "mode": "plan_compiled",
+        "origin": {
+          "source": "planner_revision",
+          "ref_id": "rev-42",
+          "revision_digest": "sha256:a69cb2fe1426f8fd2f2ba41f24ddc8186eacf52a7f45fa04ec8bf02f0724f817"
+        },
+        "tasks": [
+          {
+            "task_key": "T1",
+            "title": "Implement contract parser",
+            "depends_on": [],
+            "profile": "executor",
+            "instruction_ref": {
+              "schema_version": "v1",
+              "kind": "prompt",
+              "uri": "blob://instructions/T1.md",
+              "digest": "sha256:3ad88509c22006f01c0173f865d8b7f3cb44c53a18feef62817b7e951e5c5cdd"
+            },
+            "write_scope": [
+              "rust/src/**"
+            ],
+            "checks": [
+              "cargo test --lib"
+            ],
+            "review_required": true,
+            "steps": [
+              {
+                "step_id": "execute",
+                "kind": "agent_step",
+                "depends_on": [],
+                "profile": "executor",
+                "instruction_ref": {
+                  "schema_version": "v1",
+                  "kind": "prompt",
+                  "uri": "blob://instructions/T1.md",
+                  "digest": "sha256:3ad88509c22006f01c0173f865d8b7f3cb44c53a18feef62817b7e951e5c5cdd"
+                },
+                "checks": [
+                  "cargo test --lib"
+                ],
+                "optional": false
+              },
+              {
+                "step_id": "review",
+                "kind": "agent_review",
+                "depends_on": [
+                  "execute"
+                ],
+                "profile": "reviewer",
+                "instruction_text": "Verify contract parity and strict additionalProperties enforcement."
+              }
+            ],
+            "completion_conditions": [
+              {
+                "condition_id": "t1-checks",
+                "kind": "checks_passed",
+                "required": true,
+                "target": "cargo test --lib",
+                "description": "Rust library tests pass without warnings."
+              },
+              {
+                "condition_id": "t1-review",
+                "kind": "review_approved",
+                "required": true,
+                "target": "reviewer",
+                "description": "Independent reviewer approves task output."
+              }
+            ]
+          }
+        ],
+        "materials": [
+          {
+            "schema_version": "v1",
+            "kind": "artifact",
+            "uri": "blob://materials/spec.md",
+            "digest": "sha256:443eaedce89b9da9d06241e5260b6f73829d1a366965e0e545a7e03e35e4afb8"
+          }
+        ],
+        "limits": {
+          "max_attempts": 3,
+          "max_rework_rounds": 2,
+          "max_review_rounds": 2,
+          "timeout_seconds": 600
+        },
+        "spec_digest": "sha256:a69cb2fe1426f8fd2f2ba41f24ddc8186eacf52a7f45fa04ec8bf02f0724f817",
+        "completion_conditions": [
+          {
+            "condition_id": "run-all-tasks",
+            "kind": "all_tasks_succeeded",
+            "required": true,
+            "description": "Every scheduled task in the spec completes successfully.",
+            "unknown_cond_field": "nope"
+          },
+          {
+            "condition_id": "run-artifact",
+            "kind": "artifact_produced",
+            "required": true,
+            "target": "contracts-report",
+            "description": "Parity verification report is sealed as an artifact."
+          }
+        ]
+      }
+    },
+    {
+      "id": "execution-spec-completion-invalid-kind",
+      "schema": "execution_spec.schema.json",
+      "reason": "unknown CompletionConditionKind enum value",
+      "payload": {
+        "schema_version": "v1",
+        "spec_id": "spec-001",
+        "mode": "plan_compiled",
+        "origin": {
+          "source": "planner_revision",
+          "ref_id": "rev-42",
+          "revision_digest": "sha256:a69cb2fe1426f8fd2f2ba41f24ddc8186eacf52a7f45fa04ec8bf02f0724f817"
+        },
+        "tasks": [
+          {
+            "task_key": "T1",
+            "title": "Implement contract parser",
+            "depends_on": [],
+            "profile": "executor",
+            "instruction_ref": {
+              "schema_version": "v1",
+              "kind": "prompt",
+              "uri": "blob://instructions/T1.md",
+              "digest": "sha256:3ad88509c22006f01c0173f865d8b7f3cb44c53a18feef62817b7e951e5c5cdd"
+            },
+            "write_scope": [
+              "rust/src/**"
+            ],
+            "checks": [
+              "cargo test --lib"
+            ],
+            "review_required": true,
+            "steps": [
+              {
+                "step_id": "execute",
+                "kind": "agent_step",
+                "depends_on": [],
+                "profile": "executor",
+                "instruction_ref": {
+                  "schema_version": "v1",
+                  "kind": "prompt",
+                  "uri": "blob://instructions/T1.md",
+                  "digest": "sha256:3ad88509c22006f01c0173f865d8b7f3cb44c53a18feef62817b7e951e5c5cdd"
+                },
+                "checks": [
+                  "cargo test --lib"
+                ],
+                "optional": false
+              },
+              {
+                "step_id": "review",
+                "kind": "agent_review",
+                "depends_on": [
+                  "execute"
+                ],
+                "profile": "reviewer",
+                "instruction_text": "Verify contract parity and strict additionalProperties enforcement."
+              }
+            ],
+            "completion_conditions": [
+              {
+                "condition_id": "t1-checks",
+                "kind": "magic_pass",
+                "required": true,
+                "target": "cargo test --lib",
+                "description": "Rust library tests pass without warnings."
+              },
+              {
+                "condition_id": "t1-review",
+                "kind": "review_approved",
+                "required": true,
+                "target": "reviewer",
+                "description": "Independent reviewer approves task output."
+              }
+            ]
+          }
+        ],
+        "materials": [
+          {
+            "schema_version": "v1",
+            "kind": "artifact",
+            "uri": "blob://materials/spec.md",
+            "digest": "sha256:443eaedce89b9da9d06241e5260b6f73829d1a366965e0e545a7e03e35e4afb8"
+          }
+        ],
+        "limits": {
+          "max_attempts": 3,
+          "max_rework_rounds": 2,
+          "max_review_rounds": 2,
+          "timeout_seconds": 600
+        },
+        "spec_digest": "sha256:a69cb2fe1426f8fd2f2ba41f24ddc8186eacf52a7f45fa04ec8bf02f0724f817",
+        "completion_conditions": [
+          {
+            "condition_id": "run-all-tasks",
+            "kind": "all_tasks_succeeded",
+            "required": true,
+            "description": "Every scheduled task in the spec completes successfully."
+          },
+          {
+            "condition_id": "run-artifact",
+            "kind": "artifact_produced",
+            "required": true,
+            "target": "contracts-report",
+            "description": "Parity verification report is sealed as an artifact."
+          }
+        ]
+      }
+    },
+    {
+      "id": "execution-spec-empty-completion-conditions",
+      "schema": "execution_spec.schema.json",
+      "reason": "completion_conditions requires minItems 1 when present",
+      "payload": {
+        "schema_version": "v1",
+        "spec_id": "spec-001",
+        "mode": "plan_compiled",
+        "origin": {
+          "source": "planner_revision",
+          "ref_id": "rev-42",
+          "revision_digest": "sha256:a69cb2fe1426f8fd2f2ba41f24ddc8186eacf52a7f45fa04ec8bf02f0724f817"
+        },
+        "tasks": [
+          {
+            "task_key": "T1",
+            "title": "Implement contract parser",
+            "depends_on": [],
+            "profile": "executor",
+            "instruction_ref": {
+              "schema_version": "v1",
+              "kind": "prompt",
+              "uri": "blob://instructions/T1.md",
+              "digest": "sha256:3ad88509c22006f01c0173f865d8b7f3cb44c53a18feef62817b7e951e5c5cdd"
+            },
+            "write_scope": [
+              "rust/src/**"
+            ],
+            "checks": [
+              "cargo test --lib"
+            ],
+            "review_required": true,
+            "steps": [
+              {
+                "step_id": "execute",
+                "kind": "agent_step",
+                "depends_on": [],
+                "profile": "executor",
+                "instruction_ref": {
+                  "schema_version": "v1",
+                  "kind": "prompt",
+                  "uri": "blob://instructions/T1.md",
+                  "digest": "sha256:3ad88509c22006f01c0173f865d8b7f3cb44c53a18feef62817b7e951e5c5cdd"
+                },
+                "checks": [
+                  "cargo test --lib"
+                ],
+                "optional": false
+              },
+              {
+                "step_id": "review",
+                "kind": "agent_review",
+                "depends_on": [
+                  "execute"
+                ],
+                "profile": "reviewer",
+                "instruction_text": "Verify contract parity and strict additionalProperties enforcement."
+              }
+            ],
+            "completion_conditions": [
+              {
+                "condition_id": "t1-checks",
+                "kind": "checks_passed",
+                "required": true,
+                "target": "cargo test --lib",
+                "description": "Rust library tests pass without warnings."
+              },
+              {
+                "condition_id": "t1-review",
+                "kind": "review_approved",
+                "required": true,
+                "target": "reviewer",
+                "description": "Independent reviewer approves task output."
+              }
+            ]
+          }
+        ],
+        "materials": [
+          {
+            "schema_version": "v1",
+            "kind": "artifact",
+            "uri": "blob://materials/spec.md",
+            "digest": "sha256:443eaedce89b9da9d06241e5260b6f73829d1a366965e0e545a7e03e35e4afb8"
+          }
+        ],
+        "limits": {
+          "max_attempts": 3,
+          "max_rework_rounds": 2,
+          "max_review_rounds": 2,
+          "timeout_seconds": 600
+        },
+        "spec_digest": "sha256:a69cb2fe1426f8fd2f2ba41f24ddc8186eacf52a7f45fa04ec8bf02f0724f817",
+        "completion_conditions": []
       }
     }
   ]

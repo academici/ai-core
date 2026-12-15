@@ -12,17 +12,29 @@
   "$defs": {
     "SemVer": {
       "type": "string",
-      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+(-[0-9A-Za-z.-]+)?$"
+      "minLength": 5,
+      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+(-[0-9A-Za-z.-]+)?$",
+      "not": {
+        "pattern": "\\n"
+      }
     },
     "SkillKey": {
       "type": "string",
-      "pattern": "^[a-z0-9][a-z0-9-]{0,63}$"
+      "minLength": 1,
+      "maxLength": 64,
+      "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+      "not": {
+        "pattern": "\\n"
+      }
     },
     "SafeRelativePath": {
       "type": "string",
       "minLength": 1,
       "maxLength": 256,
-      "pattern": "^(?:[A-Za-z0-9_-][A-Za-z0-9._-]*|\\.[A-Za-z0-9_-][A-Za-z0-9._-]*|\\.\\.[A-Za-z0-9._-]+)(?:/(?:[A-Za-z0-9_-][A-Za-z0-9._-]*|\\.[A-Za-z0-9_-][A-Za-z0-9._-]*|\\.\\.[A-Za-z0-9._-]+))*$"
+      "pattern": "^(?:[A-Za-z0-9_-][A-Za-z0-9._-]*|\\.[A-Za-z0-9_-][A-Za-z0-9._-]*|\\.\\.[A-Za-z0-9._-]+)(?:/(?:[A-Za-z0-9_-][A-Za-z0-9._-]*|\\.[A-Za-z0-9_-][A-Za-z0-9._-]*|\\.\\.[A-Za-z0-9._-]+))*$",
+      "not": {
+        "pattern": "\\n"
+      }
     },
     "SkillBundleEntry": {
       "type": "object",
@@ -87,7 +99,12 @@
         },
         "bundle_id": {
           "type": "string",
-          "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$"
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$",
+          "not": {
+            "pattern": "\\n"
+          }
         },
         "bundle_version": {
           "$ref": "#/$defs/SemVer"

@@ -99,10 +99,18 @@ def _reject_duplicate_keys(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
     return out
 
 
+def _reject_json_constant(token: str) -> Any:
+    raise CanonicalError("invalid_json", f"non-standard JSON constant not allowed: {token}")
+
+
 def parse_canonical_json(raw: str) -> CanonicalValue:
     """Parse a JSON string strictly and validate it as canonical JSON v1 data."""
     try:
-        parsed = json.loads(raw, object_pairs_hook=_reject_duplicate_keys)
+        parsed = json.loads(
+            raw,
+            object_pairs_hook=_reject_duplicate_keys,
+            parse_constant=_reject_json_constant,
+        )
     except CanonicalError:
         raise
     except json.JSONDecodeError as exc:

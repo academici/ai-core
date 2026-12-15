@@ -49,6 +49,110 @@
       },
       "additionalProperties": false
     },
+    "ExecutionStepKind": {
+      "type": "string",
+      "enum": [
+        "prepare",
+        "agent_step",
+        "run_checks",
+        "agent_review",
+        "acceptance_gate",
+        "integrate"
+      ]
+    },
+    "ExecutionStepSpec": {
+      "type": "object",
+      "required": [
+        "step_id",
+        "kind",
+        "depends_on"
+      ],
+      "properties": {
+        "step_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "kind": {
+          "$ref": "#/$defs/ExecutionStepKind"
+        },
+        "depends_on": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          }
+        },
+        "profile": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "instruction_ref": {
+          "$ref": "https://academici.dev/schemas/v1/digest.schema.json#/$defs/ResourceRef"
+        },
+        "instruction_text": {
+          "type": "string",
+          "minLength": 1
+        },
+        "checks": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          }
+        },
+        "optional": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false
+    },
+    "CompletionConditionKind": {
+      "type": "string",
+      "enum": [
+        "all_tasks_succeeded",
+        "all_steps_succeeded",
+        "checks_passed",
+        "review_approved",
+        "manual_approval",
+        "artifact_produced"
+      ]
+    },
+    "CompletionCondition": {
+      "type": "object",
+      "required": [
+        "condition_id",
+        "kind",
+        "required"
+      ],
+      "properties": {
+        "condition_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "kind": {
+          "$ref": "#/$defs/CompletionConditionKind"
+        },
+        "required": {
+          "type": "boolean"
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "target": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        }
+      },
+      "additionalProperties": false
+    },
     "ExecutionTaskSpec": {
       "type": "object",
       "required": [
@@ -121,6 +225,20 @@
         },
         "review_required": {
           "type": "boolean"
+        },
+        "steps": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/ExecutionStepSpec"
+          }
+        },
+        "completion_conditions": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/CompletionCondition"
+          }
         }
       },
       "additionalProperties": false
@@ -195,6 +313,13 @@
         },
         "limits": {
           "$ref": "#/$defs/ExecutionLimits"
+        },
+        "completion_conditions": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/CompletionCondition"
+          }
         },
         "spec_digest": {
           "$ref": "https://academici.dev/schemas/v1/digest.schema.json#/$defs/Digest"

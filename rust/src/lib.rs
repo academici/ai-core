@@ -17,6 +17,7 @@ pub const fn schema_version() -> &'static str {
 
 #[cfg(test)]
 mod tests {
+    use std::collections::BTreeSet;
     use std::fs;
     use std::path::PathBuf;
 
@@ -24,8 +25,13 @@ mod tests {
         CanonicalError, JsonValue, canonical_json_digest, canonical_json_string, is_valid_digest,
         parse_canonical_json, parse_json, sha256_digest,
     };
-    use crate::contracts::{CONTRACT_SCHEMA_FILES, parse_contract};
+    use crate::contracts::{
+        CONTRACT_SCHEMA_FILES, CompletionConditionKind, ContractDocument, ExecutionStepKind,
+        parse_contract,
+    };
     use crate::{SCHEMA_DIALECT_2020_12, SCHEMA_VERSION, schema_version};
+
+    const ALLOWED_CONSUMERS: [&str; 3] = ["orch", "planner", "skills"];
 
     fn repo_root() -> Result<PathBuf, String> {
         let manifest_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
@@ -63,6 +69,9 @@ mod tests {
             "sha256:E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855"
         ));
         assert!(!is_valid_digest("md5:d41d8cd98f00b204e9800998ecf8427e"));
+        assert!(!is_valid_digest(
+            "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855\n"
+        ));
     }
 
     #[test]
@@ -80,10 +89,24 @@ mod tests {
                 .get("x-consumers")
                 .and_then(JsonValue::as_array)
                 .ok_or_else(|| format!("{filename} missing x-consumers array"))?;
-            if consumers.len() < 2 {
+            let mut unique_consumers = BTreeSet::new();
+            for item in consumers {
+                let name = item
+                    .as_str()
+                    .ok_or_else(|| format!("{filename} x-consumers entry must be a string"))?;
+                if !ALLOWED_CONSUMERS.contains(&name) {
+                    return Err(format!(
+                        "{filename} declares unknown or unconfirmed consumer {name:?}"
+                    ));
+                }
+                if !unique_consumers.insert(name) {
+                    return Err(format!("{filename} declares duplicate consumer {name:?}"));
+                }
+            }
+            if unique_consumers.len() < 2 {
                 return Err(format!(
                     "{filename} must declare >=2 independent consumers, found {}",
-                    consumers.len()
+                    unique_consumers.len()
                 ));
             }
         }
@@ -264,11 +287,91 @@ mod tests {
             }
         }
 
-        // Direct duplicate-key rejection check.
+        // Direct duplicate-key, lone-surrogate, float-overflow, and non-standard constant checks.
         assert!(matches!(
             parse_canonical_json("{\"a\":1,\"a\":2}"),
             Err(CanonicalError::DuplicateKey(_))
         ));
+        assert!(matches!(
+            parse_canonical_json("{\"uri\":\"\\ud800\"}"),
+            Err(CanonicalError::InvalidString(_))
+        ));
+        assert!(matches!(
+            parse_canonical_json("{\"n\":1e400}"),
+            Err(CanonicalError::FloatNotAllowed)
+        ));
+        assert!(matches!(
+            parse_canonical_json("{\"n\":NaN}"),
+            Err(CanonicalError::InvalidJson(_))
+        ));
+
+        Ok(())
+    }
+
+    #[test]
+    fn execution_spec_preserves_multistep_task_and_completion_conditions() -> Result<(), String> {
+        let root = repo_root()?;
+        let path = root.join("vectors").join("v1").join("parity_positive.json");
+        let raw = fs::read_to_string(&path)
+            .map_err(|e| format!("failed to read {}: {e}", path.display()))?;
+        let doc = parse_json(&raw).map_err(|e| format!("parse parity_positive.json: {e}"))?;
+        let vectors = doc
+            .as_object()
+            .and_then(|o| o.get("contract_vectors"))
+            .and_then(JsonValue::as_array)
+            .ok_or_else(|| "missing contract_vectors".to_owned())?;
+
+        let target = vectors
+            .iter()
+            .find(|v| {
+                v.as_object()
+                    .and_then(|o| o.get("id"))
+                    .and_then(JsonValue::as_str)
+                    == Some("execution-spec-plan-compiled")
+            })
+            .and_then(JsonValue::as_object)
+            .ok_or_else(|| "missing execution-spec-plan-compiled vector".to_owned())?;
+        let payload = target
+            .get("payload")
+            .ok_or_else(|| "missing payload".to_owned())?;
+
+        let parsed = parse_contract("execution_spec.schema.json", payload)
+            .map_err(|e| format!("parse execution-spec-plan-compiled failed: {e}"))?;
+        let ContractDocument::ExecutionSpec(spec) = parsed else {
+            return Err("expected ExecutionSpec variant".to_owned());
+        };
+        assert_eq!(spec.tasks.len(), 1);
+        let task = &spec.tasks[0];
+        assert_eq!(task.task_key, "T1");
+        let steps = task
+            .steps
+            .as_ref()
+            .ok_or_else(|| "expected task.steps to be present".to_owned())?;
+        assert_eq!(steps.len(), 2);
+        assert_eq!(steps[0].step_id, "execute");
+        assert_eq!(steps[0].kind, ExecutionStepKind::AgentStep);
+        assert_eq!(steps[1].step_id, "review");
+        assert_eq!(steps[1].kind, ExecutionStepKind::AgentReview);
+        assert_eq!(steps[1].depends_on, vec!["execute".to_owned()]);
+
+        let task_conds = task
+            .completion_conditions
+            .as_ref()
+            .ok_or_else(|| "expected task.completion_conditions".to_owned())?;
+        assert_eq!(task_conds.len(), 2);
+        assert_eq!(task_conds[0].kind, CompletionConditionKind::ChecksPassed);
+        assert_eq!(task_conds[1].kind, CompletionConditionKind::ReviewApproved);
+
+        let run_conds = spec
+            .completion_conditions
+            .as_ref()
+            .ok_or_else(|| "expected spec.completion_conditions".to_owned())?;
+        assert_eq!(run_conds.len(), 2);
+        assert_eq!(
+            run_conds[0].kind,
+            CompletionConditionKind::AllTasksSucceeded
+        );
+        assert_eq!(run_conds[1].kind, CompletionConditionKind::ArtifactProduced);
 
         Ok(())
     }

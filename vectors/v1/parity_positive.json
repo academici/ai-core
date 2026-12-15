@@ -141,7 +141,50 @@
             "checks": [
               "cargo test --lib"
             ],
-            "review_required": true
+            "review_required": true,
+            "steps": [
+              {
+                "step_id": "execute",
+                "kind": "agent_step",
+                "depends_on": [],
+                "profile": "executor",
+                "instruction_ref": {
+                  "schema_version": "v1",
+                  "kind": "prompt",
+                  "uri": "blob://instructions/T1.md",
+                  "digest": "sha256:3ad88509c22006f01c0173f865d8b7f3cb44c53a18feef62817b7e951e5c5cdd"
+                },
+                "checks": [
+                  "cargo test --lib"
+                ],
+                "optional": false
+              },
+              {
+                "step_id": "review",
+                "kind": "agent_review",
+                "depends_on": [
+                  "execute"
+                ],
+                "profile": "reviewer",
+                "instruction_text": "Verify contract parity and strict additionalProperties enforcement."
+              }
+            ],
+            "completion_conditions": [
+              {
+                "condition_id": "t1-checks",
+                "kind": "checks_passed",
+                "required": true,
+                "target": "cargo test --lib",
+                "description": "Rust library tests pass without warnings."
+              },
+              {
+                "condition_id": "t1-review",
+                "kind": "review_approved",
+                "required": true,
+                "target": "reviewer",
+                "description": "Independent reviewer approves task output."
+              }
+            ]
           }
         ],
         "materials": [
@@ -158,10 +201,25 @@
           "max_review_rounds": 2,
           "timeout_seconds": 600
         },
-        "spec_digest": "sha256:a69cb2fe1426f8fd2f2ba41f24ddc8186eacf52a7f45fa04ec8bf02f0724f817"
+        "spec_digest": "sha256:a69cb2fe1426f8fd2f2ba41f24ddc8186eacf52a7f45fa04ec8bf02f0724f817",
+        "completion_conditions": [
+          {
+            "condition_id": "run-all-tasks",
+            "kind": "all_tasks_succeeded",
+            "required": true,
+            "description": "Every scheduled task in the spec completes successfully."
+          },
+          {
+            "condition_id": "run-artifact",
+            "kind": "artifact_produced",
+            "required": true,
+            "target": "contracts-report",
+            "description": "Parity verification report is sealed as an artifact."
+          }
+        ]
       },
-      "expected_canonical_json": "{\"limits\":{\"max_attempts\":3,\"max_review_rounds\":2,\"max_rework_rounds\":2,\"timeout_seconds\":600},\"materials\":[{\"digest\":\"sha256:443eaedce89b9da9d06241e5260b6f73829d1a366965e0e545a7e03e35e4afb8\",\"kind\":\"artifact\",\"schema_version\":\"v1\",\"uri\":\"blob://materials/spec.md\"}],\"mode\":\"plan_compiled\",\"origin\":{\"ref_id\":\"rev-42\",\"revision_digest\":\"sha256:a69cb2fe1426f8fd2f2ba41f24ddc8186eacf52a7f45fa04ec8bf02f0724f817\",\"source\":\"planner_revision\"},\"schema_version\":\"v1\",\"spec_digest\":\"sha256:a69cb2fe1426f8fd2f2ba41f24ddc8186eacf52a7f45fa04ec8bf02f0724f817\",\"spec_id\":\"spec-001\",\"tasks\":[{\"checks\":[\"cargo test --lib\"],\"depends_on\":[],\"instruction_ref\":{\"digest\":\"sha256:3ad88509c22006f01c0173f865d8b7f3cb44c53a18feef62817b7e951e5c5cdd\",\"kind\":\"prompt\",\"schema_version\":\"v1\",\"uri\":\"blob://instructions/T1.md\"},\"profile\":\"executor\",\"review_required\":true,\"task_key\":\"T1\",\"title\":\"Implement contract parser\",\"write_scope\":[\"rust/src/**\"]}]}",
-      "expected_digest": "sha256:bb30c6721f0e5724f6b9314628101165ccebd3511d9f0e9a0f24efa37c82d8ba"
+      "expected_canonical_json": "{\"completion_conditions\":[{\"condition_id\":\"run-all-tasks\",\"description\":\"Every scheduled task in the spec completes successfully.\",\"kind\":\"all_tasks_succeeded\",\"required\":true},{\"condition_id\":\"run-artifact\",\"description\":\"Parity verification report is sealed as an artifact.\",\"kind\":\"artifact_produced\",\"required\":true,\"target\":\"contracts-report\"}],\"limits\":{\"max_attempts\":3,\"max_review_rounds\":2,\"max_rework_rounds\":2,\"timeout_seconds\":600},\"materials\":[{\"digest\":\"sha256:443eaedce89b9da9d06241e5260b6f73829d1a366965e0e545a7e03e35e4afb8\",\"kind\":\"artifact\",\"schema_version\":\"v1\",\"uri\":\"blob://materials/spec.md\"}],\"mode\":\"plan_compiled\",\"origin\":{\"ref_id\":\"rev-42\",\"revision_digest\":\"sha256:a69cb2fe1426f8fd2f2ba41f24ddc8186eacf52a7f45fa04ec8bf02f0724f817\",\"source\":\"planner_revision\"},\"schema_version\":\"v1\",\"spec_digest\":\"sha256:a69cb2fe1426f8fd2f2ba41f24ddc8186eacf52a7f45fa04ec8bf02f0724f817\",\"spec_id\":\"spec-001\",\"tasks\":[{\"checks\":[\"cargo test --lib\"],\"completion_conditions\":[{\"condition_id\":\"t1-checks\",\"description\":\"Rust library tests pass without warnings.\",\"kind\":\"checks_passed\",\"required\":true,\"target\":\"cargo test --lib\"},{\"condition_id\":\"t1-review\",\"description\":\"Independent reviewer approves task output.\",\"kind\":\"review_approved\",\"required\":true,\"target\":\"reviewer\"}],\"depends_on\":[],\"instruction_ref\":{\"digest\":\"sha256:3ad88509c22006f01c0173f865d8b7f3cb44c53a18feef62817b7e951e5c5cdd\",\"kind\":\"prompt\",\"schema_version\":\"v1\",\"uri\":\"blob://instructions/T1.md\"},\"profile\":\"executor\",\"review_required\":true,\"steps\":[{\"checks\":[\"cargo test --lib\"],\"depends_on\":[],\"instruction_ref\":{\"digest\":\"sha256:3ad88509c22006f01c0173f865d8b7f3cb44c53a18feef62817b7e951e5c5cdd\",\"kind\":\"prompt\",\"schema_version\":\"v1\",\"uri\":\"blob://instructions/T1.md\"},\"kind\":\"agent_step\",\"optional\":false,\"profile\":\"executor\",\"step_id\":\"execute\"},{\"depends_on\":[\"execute\"],\"instruction_text\":\"Verify contract parity and strict additionalProperties enforcement.\",\"kind\":\"agent_review\",\"profile\":\"reviewer\",\"step_id\":\"review\"}],\"task_key\":\"T1\",\"title\":\"Implement contract parser\",\"write_scope\":[\"rust/src/**\"]}]}",
+      "expected_digest": "sha256:64af0a97dbaa86e4a810127af73eb557e33fb128c8354375bce782f1dae338e5"
     },
     {
       "id": "execution-spec-adhoc",

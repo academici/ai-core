@@ -44,6 +44,30 @@ class ContractValidationError(ValueError):
         self.field = field
 
 
+def _check_no_surrogates(value: str, *, field: str | None = None) -> str:
+    for ch in value:
+        cp = ord(ch)
+        if 0xD800 <= cp <= 0xDFFF:
+            label = field if field is not None else "string"
+            raise ContractValidationError(
+                "invalid_string",
+                f"{label} must not contain lone UTF-16 surrogates",
+                field=field,
+            )
+    return value
+
+
+def _require_const(obj: Mapping[str, Any], *, field: str, expected: str) -> str:
+    actual = obj.get(field)
+    if actual != expected:
+        raise ContractValidationError(
+            "invalid_const",
+            f"{field} must be {expected!r}, got {actual!r}",
+            field=field,
+        )
+    return expected
+
+
 def _as_object(
     data: Any,
     *,
@@ -61,6 +85,7 @@ def _as_object(
                 "invalid_key",
                 f"{context} keys must be strings",
             )
+        _check_no_surrogates(raw_key, field=f"{context}.<key>")
         keys.add(raw_key)
     extra = sorted(keys - allowed)
     if extra:
@@ -100,6 +125,7 @@ def _require_str(
 ) -> str:
     if not isinstance(value, str):
         raise ContractValidationError("invalid_type", f"{field} must be a string", field=field)
+    _check_no_surrogates(value, field=field)
     if len(value) < min_len:
         raise ContractValidationError(
             "invalid_length",
@@ -372,8 +398,10 @@ class ErrorEnvelope:
             parsed_details: dict[str, ErrorDetailScalar] = {}
             for k, v in raw_details.items():
                 key = _require_str(k, field="details.<key>", min_len=1, max_len=64)
-                if v is None or isinstance(v, (bool, str)):
+                if v is None or isinstance(v, bool):
                     parsed_details[key] = v
+                elif isinstance(v, str):
+                    parsed_details[key] = _require_str(v, field=f"details.{key}", min_len=0)
                 elif isinstance(v, int):
                     parsed_details[key] = _require_int(v, field=f"details.{key}")
                 else:
@@ -457,6 +485,138 @@ class ExecutionOrigin:
         return out
 
 
+class ExecutionStepKind(StrEnum):
+    PREPARE = "prepare"
+    AGENT_STEP = "agent_step"
+    RUN_CHECKS = "run_checks"
+    AGENT_REVIEW = "agent_review"
+    ACCEPTANCE_GATE = "acceptance_gate"
+    INTEGRATE = "integrate"
+
+
+@dataclass(frozen=True, slots=True)
+class ExecutionStepSpec:
+    step_id: str
+    kind: ExecutionStepKind
+    depends_on: tuple[str, ...]
+    profile: str | None = None
+    instruction_ref: ResourceRef | None = None
+    instruction_text: str | None = None
+    checks: tuple[str, ...] | None = None
+    optional: bool | None = None
+
+    @classmethod
+    def from_dict(cls, data: Any) -> ExecutionStepSpec:
+        obj = _as_object(
+            data,
+            required=frozenset({"step_id", "kind", "depends_on"}),
+            optional=frozenset(
+                {"profile", "instruction_ref", "instruction_text", "checks", "optional"}
+            ),
+            context="ExecutionStepSpec",
+        )
+        return cls(
+            step_id=_require_str(obj["step_id"], field="step_id", min_len=1, max_len=128),
+            kind=_require_enum(ExecutionStepKind, obj["kind"], field="kind"),
+            depends_on=_require_str_list(obj["depends_on"], field="depends_on", item_max_len=128),
+            profile=(
+                _require_str(obj["profile"], field="profile", min_len=1, max_len=128)
+                if "profile" in obj
+                else None
+            ),
+            instruction_ref=(
+                ResourceRef.from_dict(obj["instruction_ref"]) if "instruction_ref" in obj else None
+            ),
+            instruction_text=(
+                _require_str(obj["instruction_text"], field="instruction_text", min_len=1)
+                if "instruction_text" in obj
+                else None
+            ),
+            checks=(
+                _require_str_list(obj["checks"], field="checks", item_max_len=128)
+                if "checks" in obj
+                else None
+            ),
+            optional=(
+                _require_bool(obj["optional"], field="optional") if "optional" in obj else None
+            ),
+        )
+
+    def to_dict(self) -> dict[str, Any]:
+        out: dict[str, Any] = {
+            "step_id": self.step_id,
+            "kind": self.kind.value,
+            "depends_on": list(self.depends_on),
+        }
+        if self.profile is not None:
+            out["profile"] = self.profile
+        if self.instruction_ref is not None:
+            out["instruction_ref"] = self.instruction_ref.to_dict()
+        if self.instruction_text is not None:
+            out["instruction_text"] = self.instruction_text
+        if self.checks is not None:
+            out["checks"] = list(self.checks)
+        if self.optional is not None:
+            out["optional"] = self.optional
+        return out
+
+
+class CompletionConditionKind(StrEnum):
+    ALL_TASKS_SUCCEEDED = "all_tasks_succeeded"
+    ALL_STEPS_SUCCEEDED = "all_steps_succeeded"
+    CHECKS_PASSED = "checks_passed"
+    REVIEW_APPROVED = "review_approved"
+    MANUAL_APPROVAL = "manual_approval"
+    ARTIFACT_PRODUCED = "artifact_produced"
+
+
+@dataclass(frozen=True, slots=True)
+class CompletionCondition:
+    condition_id: str
+    kind: CompletionConditionKind
+    required: bool
+    description: str | None = None
+    target: str | None = None
+
+    @classmethod
+    def from_dict(cls, data: Any) -> CompletionCondition:
+        obj = _as_object(
+            data,
+            required=frozenset({"condition_id", "kind", "required"}),
+            optional=frozenset({"description", "target"}),
+            context="CompletionCondition",
+        )
+        return cls(
+            condition_id=_require_str(
+                obj["condition_id"], field="condition_id", min_len=1, max_len=128
+            ),
+            kind=_require_enum(CompletionConditionKind, obj["kind"], field="kind"),
+            required=_require_bool(obj["required"], field="required"),
+            description=(
+                _require_str(obj["description"], field="description", min_len=1, max_len=500)
+                if "description" in obj
+                else None
+            ),
+            target=(
+                _require_str(obj["target"], field="target", min_len=1, max_len=256)
+                if "target" in obj
+                else None
+            ),
+        )
+
+    def to_dict(self) -> dict[str, Any]:
+        out: dict[str, Any] = {
+            "condition_id": self.condition_id,
+            "kind": self.kind.value,
+            "required": self.required,
+        }
+        if self.description is not None:
+            out["description"] = self.description
+        if self.target is not None:
+            out["target"] = self.target
+        return out
+
+
 @dataclass(frozen=True, slots=True)
 class ExecutionTaskSpec:
     task_key: str
@@ -468,6 +628,8 @@ class ExecutionTaskSpec:
     review_required: bool
     instruction_ref: ResourceRef | None = None
     instruction_text: str | None = None
+    steps: tuple[ExecutionStepSpec, ...] | None = None
+    completion_conditions: tuple[CompletionCondition, ...] | None = None
 
     @classmethod
     def from_dict(cls, data: Any) -> ExecutionTaskSpec:
@@ -484,7 +646,9 @@ class ExecutionTaskSpec:
                     "review_required",
                 }
             ),
-            optional=frozenset({"instruction_ref", "instruction_text"}),
+            optional=frozenset(
+                {"instruction_ref", "instruction_text", "steps", "completion_conditions"}
+            ),
             context="ExecutionTaskSpec",
         )
         if "instruction_ref" not in obj and "instruction_text" not in obj:
@@ -493,6 +657,24 @@ class ExecutionTaskSpec:
                 "ExecutionTaskSpec requires instruction_ref or instruction_text",
                 field="instruction_text",
             )
+        steps: tuple[ExecutionStepSpec, ...] | None = None
+        if "steps" in obj:
+            raw_steps = obj["steps"]
+            if not isinstance(raw_steps, list) or len(raw_steps) < 1:
+                raise ContractValidationError(
+                    "invalid_length", "steps must be a non-empty array", field="steps"
+                )
+            steps = tuple(ExecutionStepSpec.from_dict(item) for item in raw_steps)
+        completion_conditions: tuple[CompletionCondition, ...] | None = None
+        if "completion_conditions" in obj:
+            raw_conds = obj["completion_conditions"]
+            if not isinstance(raw_conds, list) or len(raw_conds) < 1:
+                raise ContractValidationError(
+                    "invalid_length",
+                    "completion_conditions must be a non-empty array",
+                    field="completion_conditions",
+                )
+            completion_conditions = tuple(CompletionCondition.from_dict(item) for item in raw_conds)
         return cls(
             task_key=_require_str(obj["task_key"], field="task_key", min_len=1, max_len=128),
             title=_require_str(obj["title"], field="title", min_len=1, max_len=256),
@@ -511,6 +693,8 @@ class ExecutionTaskSpec:
             ),
             checks=_require_str_list(obj["checks"], field="checks", item_max_len=128),
             review_required=_require_bool(obj["review_required"], field="review_required"),
+            steps=steps,
+            completion_conditions=completion_conditions,
         )
 
     def to_dict(self) -> dict[str, Any]:
@@ -527,6 +711,10 @@ class ExecutionTaskSpec:
             out["instruction_ref"] = self.instruction_ref.to_dict()
         if self.instruction_text is not None:
             out["instruction_text"] = self.instruction_text
+        if self.steps is not None:
+            out["steps"] = [step.to_dict() for step in self.steps]
+        if self.completion_conditions is not None:
+            out["completion_conditions"] = [cond.to_dict() for cond in self.completion_conditions]
         return out
 
 
@@ -578,6 +766,7 @@ class ExecutionSpec:
     materials: tuple[ResourceRef, ...]
     limits: ExecutionLimits
     spec_digest: str
+    completion_conditions: tuple[CompletionCondition, ...] | None = None
 
     @classmethod
     def from_dict(cls, data: Any) -> ExecutionSpec:
@@ -595,6 +784,7 @@ class ExecutionSpec:
                     "spec_digest",
                 }
             ),
+            optional=frozenset({"completion_conditions"}),
             context="ExecutionSpec",
         )
         schema_version = _require_schema_version(obj, context="ExecutionSpec")
@@ -608,6 +798,16 @@ class ExecutionSpec:
             raise ContractValidationError(
                 "invalid_type", "materials must be an array", field="materials"
             )
+        completion_conditions: tuple[CompletionCondition, ...] | None = None
+        if "completion_conditions" in obj:
+            raw_conds = obj["completion_conditions"]
+            if not isinstance(raw_conds, list) or len(raw_conds) < 1:
+                raise ContractValidationError(
+                    "invalid_length",
+                    "completion_conditions must be a non-empty array",
+                    field="completion_conditions",
+                )
+            completion_conditions = tuple(CompletionCondition.from_dict(item) for item in raw_conds)
         return cls(
             schema_version=schema_version,
             spec_id=_require_str(obj["spec_id"], field="spec_id", min_len=1, max_len=128),
@@ -617,10 +817,11 @@ class ExecutionSpec:
             materials=tuple(ResourceRef.from_dict(item) for item in raw_materials),
             limits=ExecutionLimits.from_dict(obj["limits"]),
             spec_digest=_require_digest(obj["spec_digest"], field="spec_digest"),
+            completion_conditions=completion_conditions,
         )
 
     def to_dict(self) -> dict[str, Any]:
-        return {
+        out: dict[str, Any] = {
             "schema_version": self.schema_version,
             "spec_id": self.spec_id,
             "mode": self.mode.value,
@@ -630,6 +831,9 @@ class ExecutionSpec:
             "limits": self.limits.to_dict(),
             "spec_digest": self.spec_digest,
         }
+        if self.completion_conditions is not None:
+            out["completion_conditions"] = [cond.to_dict() for cond in self.completion_conditions]
+        return out
 
 
 # --- 4. AdvanceDecision ---
@@ -1210,6 +1414,7 @@ class SessionStartedEvent:
             ),
             context="SessionStartedEvent",
         )
+        _require_const(obj, field="event_type", expected="session_started")
         return cls(
             schema_version=_require_schema_version(obj, context="SessionStartedEvent"),
             seq=_require_int(obj["seq"], field="seq", minimum=1),
@@ -1251,6 +1456,7 @@ class TextDeltaEvent:
             required=frozenset({"schema_version", "event_type", "seq", "at", "channel", "text"}),
             context="TextDeltaEvent",
         )
+        _require_const(obj, field="event_type", expected="text_delta")
         return cls(
             schema_version=_require_schema_version(obj, context="TextDeltaEvent"),
             seq=_require_int(obj["seq"], field="seq", minimum=1),
@@ -1299,6 +1505,7 @@ class ToolRequestedEvent:
             ),
             context="ToolRequestedEvent",
         )
+        _require_const(obj, field="event_type", expected="tool_requested")
         return cls(
             schema_version=_require_schema_version(obj, context="ToolRequestedEvent"),
             seq=_require_int(obj["seq"], field="seq", minimum=1),
@@ -1343,6 +1550,7 @@ class ToolCompletedEvent:
             ),
             context="ToolCompletedEvent",
         )
+        _require_const(obj, field="event_type", expected="tool_completed")
         return cls(
             schema_version=_require_schema_version(obj, context="ToolCompletedEvent"),
             seq=_require_int(obj["seq"], field="seq", minimum=1),
@@ -1393,6 +1601,7 @@ class UsageReportedEvent:
             ),
             context="UsageReportedEvent",
         )
+        _require_const(obj, field="event_type", expected="usage_reported")
         return cls(
             schema_version=_require_schema_version(obj, context="UsageReportedEvent"),
             seq=_require_int(obj["seq"], field="seq", minimum=1),
@@ -1433,6 +1642,7 @@ class CheckpointAvailableEvent:
             required=frozenset({"schema_version", "event_type", "seq", "at", "session_ref"}),
             context="CheckpointAvailableEvent",
         )
+        _require_const(obj, field="event_type", expected="checkpoint_available")
         return cls(
             schema_version=_require_schema_version(obj, context="CheckpointAvailableEvent"),
             seq=_require_int(obj["seq"], field="seq", minimum=1),
@@ -1467,6 +1677,7 @@ class CancelIgnoredEvent:
             required=frozenset({"schema_version", "event_type", "seq", "at", "signal"}),
             context="CancelIgnoredEvent",
         )
+        _require_const(obj, field="event_type", expected="cancel_ignored")
         return cls(
             schema_version=_require_schema_version(obj, context="CancelIgnoredEvent"),
             seq=_require_int(obj["seq"], field="seq", minimum=1),
@@ -1502,6 +1713,7 @@ class SessionCompletedEvent:
             ),
             context="SessionCompletedEvent",
         )
+        _require_const(obj, field="event_type", expected="session_completed")
         return cls(
             schema_version=_require_schema_version(obj, context="SessionCompletedEvent"),
             seq=_require_int(obj["seq"], field="seq", minimum=1),
@@ -1540,6 +1752,7 @@ class SessionFailedEvent:
             ),
             context="SessionFailedEvent",
         )
+        _require_const(obj, field="event_type", expected="session_failed")
         return cls(
             schema_version=_require_schema_version(obj, context="SessionFailedEvent"),
             seq=_require_int(obj["seq"], field="seq", minimum=1),
@@ -1832,6 +2045,8 @@ __all__ = [
     "CancelSignal",
     "CauseRef",
     "CheckpointAvailableEvent",
+    "CompletionCondition",
+    "CompletionConditionKind",
     "ContextDocument",
     "ContextDraft",
     "ContextFinalization",
@@ -1847,6 +2062,8 @@ __all__ = [
     "ExecutionMode",
     "ExecutionOrigin",
     "ExecutionSpec",
+    "ExecutionStepKind",
+    "ExecutionStepSpec",
     "ExecutionTaskSpec",
     "HookDecision",
     "HookMode",

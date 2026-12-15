@@ -960,6 +960,283 @@ impl ExecutionOrigin {
     }
 }
 
+/// Kind of a step inside an [`ExecutionTaskSpec`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ExecutionStepKind {
+    Prepare,
+    AgentStep,
+    RunChecks,
+    AgentReview,
+    AcceptanceGate,
+    Integrate,
+}
+
+impl ExecutionStepKind {
+    pub fn parse(s: &str) -> Option<Self> {
+        match s {
+            "prepare" => Some(Self::Prepare),
+            "agent_step" => Some(Self::AgentStep),
+            "run_checks" => Some(Self::RunChecks),
+            "agent_review" => Some(Self::AgentReview),
+            "acceptance_gate" => Some(Self::AcceptanceGate),
+            "integrate" => Some(Self::Integrate),
+            _ => None,
+        }
+    }
+
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Prepare => "prepare",
+            Self::AgentStep => "agent_step",
+            Self::RunChecks => "run_checks",
+            Self::AgentReview => "agent_review",
+            Self::AcceptanceGate => "acceptance_gate",
+            Self::Integrate => "integrate",
+        }
+    }
+}
+
+/// Ordered or DAG step specification within a single [`ExecutionTaskSpec`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ExecutionStepSpec {
+    pub step_id: String,
+    pub kind: ExecutionStepKind,
+    pub depends_on: Vec<String>,
+    pub profile: Option<String>,
+    pub instruction_ref: Option<ResourceRef>,
+    pub instruction_text: Option<String>,
+    pub checks: Option<Vec<String>>,
+    pub optional: Option<bool>,
+}
+
+impl ExecutionStepSpec {
+    pub fn from_json_value(value: &JsonValue) -> Result<Self, ContractError> {
+        let map = expect_object(
+            value,
+            &["step_id", "kind", "depends_on"],
+            &[
+                "profile",
+                "instruction_ref",
+                "instruction_text",
+                "checks",
+                "optional",
+            ],
+            "ExecutionStepSpec",
+        )?;
+        let kind_str = require_str(
+            get_required(map, "kind", "ExecutionStepSpec")?,
+            "kind",
+            1,
+            None,
+        )?;
+        let kind = ExecutionStepKind::parse(&kind_str).ok_or_else(|| {
+            ContractError::new(
+                "invalid_enum",
+                Some("kind"),
+                format!("unknown step kind: {kind_str}"),
+            )
+        })?;
+        Ok(Self {
+            step_id: require_str(
+                get_required(map, "step_id", "ExecutionStepSpec")?,
+                "step_id",
+                1,
+                Some(128),
+            )?,
+            kind,
+            depends_on: require_str_list(
+                get_required(map, "depends_on", "ExecutionStepSpec")?,
+                "depends_on",
+                0,
+                1,
+                Some(128),
+            )?,
+            profile: match map.get("profile") {
+                Some(v) => Some(require_str(v, "profile", 1, Some(128))?),
+                None => None,
+            },
+            instruction_ref: match map.get("instruction_ref") {
+                Some(v) => Some(ResourceRef::from_json_value(v)?),
+                None => None,
+            },
+            instruction_text: match map.get("instruction_text") {
+                Some(v) => Some(require_str(v, "instruction_text", 1, None)?),
+                None => None,
+            },
+            checks: match map.get("checks") {
+                Some(v) => Some(require_str_list(v, "checks", 0, 1, Some(128))?),
+                None => None,
+            },
+            optional: match map.get("optional") {
+                Some(v) => Some(require_bool(v, "optional")?),
+                None => None,
+            },
+        })
+    }
+
+    #[must_use]
+    pub fn to_json_value(&self) -> JsonValue {
+        let mut map = BTreeMap::new();
+        map.insert(
+            "step_id".to_owned(),
+            JsonValue::String(self.step_id.clone()),
+        );
+        map.insert(
+            "kind".to_owned(),
+            JsonValue::String(self.kind.as_str().to_owned()),
+        );
+        map.insert(
+            "depends_on".to_owned(),
+            JsonValue::Array(
+                self.depends_on
+                    .iter()
+                    .cloned()
+                    .map(JsonValue::String)
+                    .collect(),
+            ),
+        );
+        if let Some(profile) = &self.profile {
+            map.insert("profile".to_owned(), JsonValue::String(profile.clone()));
+        }
+        if let Some(iref) = &self.instruction_ref {
+            map.insert("instruction_ref".to_owned(), iref.to_json_value());
+        }
+        if let Some(itext) = &self.instruction_text {
+            map.insert(
+                "instruction_text".to_owned(),
+                JsonValue::String(itext.clone()),
+            );
+        }
+        if let Some(checks) = &self.checks {
+            map.insert(
+                "checks".to_owned(),
+                JsonValue::Array(checks.iter().cloned().map(JsonValue::String).collect()),
+            );
+        }
+        if let Some(optional) = self.optional {
+            map.insert("optional".to_owned(), JsonValue::Bool(optional));
+        }
+        JsonValue::Object(map)
+    }
+}
+
+/// Kind of a completion condition for a task or execution run.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CompletionConditionKind {
+    AllTasksSucceeded,
+    AllStepsSucceeded,
+    ChecksPassed,
+    ReviewApproved,
+    ManualApproval,
+    ArtifactProduced,
+}
+
+impl CompletionConditionKind {
+    pub fn parse(s: &str) -> Option<Self> {
+        match s {
+            "all_tasks_succeeded" => Some(Self::AllTasksSucceeded),
+            "all_steps_succeeded" => Some(Self::AllStepsSucceeded),
+            "checks_passed" => Some(Self::ChecksPassed),
+            "review_approved" => Some(Self::ReviewApproved),
+            "manual_approval" => Some(Self::ManualApproval),
+            "artifact_produced" => Some(Self::ArtifactProduced),
+            _ => None,
+        }
+    }
+
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::AllTasksSucceeded => "all_tasks_succeeded",
+            Self::AllStepsSucceeded => "all_steps_succeeded",
+            Self::ChecksPassed => "checks_passed",
+            Self::ReviewApproved => "review_approved",
+            Self::ManualApproval => "manual_approval",
+            Self::ArtifactProduced => "artifact_produced",
+        }
+    }
+}
+
+/// Declarative completion condition carried inside [`ExecutionSpec`] or [`ExecutionTaskSpec`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CompletionCondition {
+    pub condition_id: String,
+    pub kind: CompletionConditionKind,
+    pub required: bool,
+    pub description: Option<String>,
+    pub target: Option<String>,
+}
+
+impl CompletionCondition {
+    pub fn from_json_value(value: &JsonValue) -> Result<Self, ContractError> {
+        let map = expect_object(
+            value,
+            &["condition_id", "kind", "required"],
+            &["description", "target"],
+            "CompletionCondition",
+        )?;
+        let kind_str = require_str(
+            get_required(map, "kind", "CompletionCondition")?,
+            "kind",
+            1,
+            None,
+        )?;
+        let kind = CompletionConditionKind::parse(&kind_str).ok_or_else(|| {
+            ContractError::new(
+                "invalid_enum",
+                Some("kind"),
+                format!("unknown completion condition kind: {kind_str}"),
+            )
+        })?;
+        Ok(Self {
+            condition_id: require_str(
+                get_required(map, "condition_id", "CompletionCondition")?,
+                "condition_id",
+                1,
+                Some(128),
+            )?,
+            kind,
+            required: require_bool(
+                get_required(map, "required", "CompletionCondition")?,
+                "required",
+            )?,
+            description: match map.get("description") {
+                Some(v) => Some(require_str(v, "description", 1, Some(500))?),
+                None => None,
+            },
+            target: match map.get("target") {
+                Some(v) => Some(require_str(v, "target", 1, Some(256))?),
+                None => None,
+            },
+        })
+    }
+
+    #[must_use]
+    pub fn to_json_value(&self) -> JsonValue {
+        let mut map = BTreeMap::new();
+        map.insert(
+            "condition_id".to_owned(),
+            JsonValue::String(self.condition_id.clone()),
+        );
+        map.insert(
+            "kind".to_owned(),
+            JsonValue::String(self.kind.as_str().to_owned()),
+        );
+        map.insert("required".to_owned(), JsonValue::Bool(self.required));
+        if let Some(description) = &self.description {
+            map.insert(
+                "description".to_owned(),
+                JsonValue::String(description.clone()),
+            );
+        }
+        if let Some(target) = &self.target {
+            map.insert("target".to_owned(), JsonValue::String(target.clone()));
+        }
+        JsonValue::Object(map)
+    }
+}
+
 /// Single task node inside an [`ExecutionSpec`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ExecutionTaskSpec {
@@ -972,6 +1249,8 @@ pub struct ExecutionTaskSpec {
     pub write_scope: Vec<String>,
     pub checks: Vec<String>,
     pub review_required: bool,
+    pub steps: Option<Vec<ExecutionStepSpec>>,
+    pub completion_conditions: Option<Vec<CompletionCondition>>,
 }
 
 impl ExecutionTaskSpec {
@@ -987,7 +1266,12 @@ impl ExecutionTaskSpec {
                 "checks",
                 "review_required",
             ],
-            &["instruction_ref", "instruction_text"],
+            &[
+                "instruction_ref",
+                "instruction_text",
+                "steps",
+                "completion_conditions",
+            ],
             "ExecutionTaskSpec",
         )?;
         if !map.contains_key("instruction_ref") && !map.contains_key("instruction_text") {
@@ -997,6 +1281,50 @@ impl ExecutionTaskSpec {
                 "ExecutionTaskSpec requires instruction_ref or instruction_text",
             ));
         }
+        let steps = match map.get("steps") {
+            Some(v) => {
+                let raw_steps = v.as_array().ok_or_else(|| {
+                    ContractError::new("invalid_type", Some("steps"), "steps must be an array")
+                })?;
+                if raw_steps.is_empty() {
+                    return Err(ContractError::new(
+                        "invalid_length",
+                        Some("steps"),
+                        "steps must contain at least 1 item",
+                    ));
+                }
+                let mut parsed = Vec::with_capacity(raw_steps.len());
+                for item in raw_steps {
+                    parsed.push(ExecutionStepSpec::from_json_value(item)?);
+                }
+                Some(parsed)
+            }
+            None => None,
+        };
+        let completion_conditions = match map.get("completion_conditions") {
+            Some(v) => {
+                let raw_conds = v.as_array().ok_or_else(|| {
+                    ContractError::new(
+                        "invalid_type",
+                        Some("completion_conditions"),
+                        "completion_conditions must be an array",
+                    )
+                })?;
+                if raw_conds.is_empty() {
+                    return Err(ContractError::new(
+                        "invalid_length",
+                        Some("completion_conditions"),
+                        "completion_conditions must contain at least 1 item",
+                    ));
+                }
+                let mut parsed = Vec::with_capacity(raw_conds.len());
+                for item in raw_conds {
+                    parsed.push(CompletionCondition::from_json_value(item)?);
+                }
+                Some(parsed)
+            }
+            None => None,
+        };
         Ok(Self {
             task_key: require_str(
                 get_required(map, "task_key", "ExecutionTaskSpec")?,
@@ -1049,6 +1377,8 @@ impl ExecutionTaskSpec {
                 get_required(map, "review_required", "ExecutionTaskSpec")?,
                 "review_required",
             )?,
+            steps,
+            completion_conditions,
         })
     }
 
@@ -1101,6 +1431,23 @@ impl ExecutionTaskSpec {
             "review_required".to_owned(),
             JsonValue::Bool(self.review_required),
         );
+        if let Some(steps) = &self.steps {
+            map.insert(
+                "steps".to_owned(),
+                JsonValue::Array(steps.iter().map(ExecutionStepSpec::to_json_value).collect()),
+            );
+        }
+        if let Some(conds) = &self.completion_conditions {
+            map.insert(
+                "completion_conditions".to_owned(),
+                JsonValue::Array(
+                    conds
+                        .iter()
+                        .map(CompletionCondition::to_json_value)
+                        .collect(),
+                ),
+            );
+        }
         JsonValue::Object(map)
     }
 }
@@ -1181,6 +1528,7 @@ pub struct ExecutionSpec {
     pub tasks: Vec<ExecutionTaskSpec>,
     pub materials: Vec<ResourceRef>,
     pub limits: ExecutionLimits,
+    pub completion_conditions: Option<Vec<CompletionCondition>>,
     pub spec_digest: String,
 }
 
@@ -1198,7 +1546,7 @@ impl ExecutionSpec {
                 "limits",
                 "spec_digest",
             ],
-            &[],
+            &["completion_conditions"],
             "ExecutionSpec",
         )?;
         let schema_version = require_schema_version(map, "ExecutionSpec")?;
@@ -1249,6 +1597,30 @@ impl ExecutionSpec {
         }
         let limits =
             ExecutionLimits::from_json_value(get_required(map, "limits", "ExecutionSpec")?)?;
+        let completion_conditions = match map.get("completion_conditions") {
+            Some(v) => {
+                let raw_conds = v.as_array().ok_or_else(|| {
+                    ContractError::new(
+                        "invalid_type",
+                        Some("completion_conditions"),
+                        "completion_conditions must be an array",
+                    )
+                })?;
+                if raw_conds.is_empty() {
+                    return Err(ContractError::new(
+                        "invalid_length",
+                        Some("completion_conditions"),
+                        "completion_conditions must contain at least 1 item",
+                    ));
+                }
+                let mut parsed = Vec::with_capacity(raw_conds.len());
+                for item in raw_conds {
+                    parsed.push(CompletionCondition::from_json_value(item)?);
+                }
+                Some(parsed)
+            }
+            None => None,
+        };
         let spec_digest = require_digest(
             get_required(map, "spec_digest", "ExecutionSpec")?,
             "spec_digest",
@@ -1261,6 +1633,7 @@ impl ExecutionSpec {
             tasks,
             materials,
             limits,
+            completion_conditions,
             spec_digest,
         })
     }
@@ -1300,6 +1673,17 @@ impl ExecutionSpec {
             ),
         );
         map.insert("limits".to_owned(), self.limits.to_json_value());
+        if let Some(conds) = &self.completion_conditions {
+            map.insert(
+                "completion_conditions".to_owned(),
+                JsonValue::Array(
+                    conds
+                        .iter()
+                        .map(CompletionCondition::to_json_value)
+                        .collect(),
+                ),
+            );
+        }
         map.insert(
             "spec_digest".to_owned(),
             JsonValue::String(self.spec_digest.clone()),

@@ -11,6 +11,8 @@ pub const MAX_CANONICAL_DEPTH: usize = 64;
 pub enum CanonicalError {
     /// Input is not valid RFC 8259 JSON.
     InvalidJson(String),
+    /// String contains an invalid Unicode scalar sequence (e.g. lone UTF-16 surrogate).
+    InvalidString(String),
     /// A JSON object contained a duplicate key.
     DuplicateKey(String),
     /// Floating-point numbers are forbidden in canonical JSON v1.
@@ -29,6 +31,7 @@ impl CanonicalError {
     pub const fn kind(&self) -> &'static str {
         match self {
             Self::InvalidJson(_) => "invalid_json",
+            Self::InvalidString(_) => "invalid_string",
             Self::DuplicateKey(_) => "duplicate_key",
             Self::FloatNotAllowed => "float_not_allowed",
             Self::IntegerOutOfRange(_) => "integer_out_of_range",
@@ -42,6 +45,7 @@ impl fmt::Display for CanonicalError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::InvalidJson(msg) => write!(f, "invalid JSON: {msg}"),
+            Self::InvalidString(msg) => write!(f, "invalid string: {msg}"),
             Self::DuplicateKey(key) => write!(f, "duplicate JSON object key: {key}"),
             Self::FloatNotAllowed => write!(f, "canonical JSON v1 forbids floating-point numbers"),
             Self::IntegerOutOfRange(raw) => {
@@ -530,14 +534,14 @@ impl<'a> JsonParser<'a> {
                             if (0xD800..=0xDBFF).contains(&code) {
                                 // High surrogate must be followed by \uXXXX low surrogate.
                                 if self.bytes.get(self.pos..self.pos + 2) != Some(b"\\u") {
-                                    return Err(CanonicalError::InvalidJson(
+                                    return Err(CanonicalError::InvalidString(
                                         "unpaired UTF-16 high surrogate".to_owned(),
                                     ));
                                 }
                                 self.pos += 2;
                                 let low = self.parse_hex4()?;
                                 if !(0xDC00..=0xDFFF).contains(&low) {
-                                    return Err(CanonicalError::InvalidJson(
+                                    return Err(CanonicalError::InvalidString(
                                         "invalid UTF-16 low surrogate".to_owned(),
                                     ));
                                 }
@@ -545,18 +549,18 @@ impl<'a> JsonParser<'a> {
                                     + (((u32::from(code) - 0xD800) << 10)
                                         | (u32::from(low) - 0xDC00));
                                 let ch = char::from_u32(scalar).ok_or_else(|| {
-                                    CanonicalError::InvalidJson(
+                                    CanonicalError::InvalidString(
                                         "invalid Unicode scalar value".to_owned(),
                                     )
                                 })?;
                                 out.push(ch);
                             } else if (0xDC00..=0xDFFF).contains(&code) {
-                                return Err(CanonicalError::InvalidJson(
+                                return Err(CanonicalError::InvalidString(
                                     "unpaired UTF-16 low surrogate".to_owned(),
                                 ));
                             } else {
                                 let ch = char::from_u32(u32::from(code)).ok_or_else(|| {
-                                    CanonicalError::InvalidJson(
+                                    CanonicalError::InvalidString(
                                         "invalid Unicode scalar value".to_owned(),
                                     )
                                 })?;
@@ -736,11 +740,6 @@ impl<'a> JsonParser<'a> {
             let parsed = raw.parse::<f64>().map_err(|_| {
                 CanonicalError::InvalidJson(format!("invalid float literal: {raw}"))
             })?;
-            if !parsed.is_finite() {
-                return Err(CanonicalError::InvalidJson(format!(
-                    "non-finite float literal: {raw}"
-                )));
-            }
             Ok(JsonValue::Float(parsed))
         } else {
             let parsed = raw
