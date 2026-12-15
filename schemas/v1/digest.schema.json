@@ -1,0 +1,72 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://academici.dev/schemas/v1/digest.schema.json",
+  "title": "ResourceRef",
+  "description": "Content-addressed resource reference and canonical SHA-256 digest primitive shared across academici/orch, academici/planner, and academici/skills.",
+  "x-consumers": [
+    "orch",
+    "planner",
+    "skills"
+  ],
+  "$ref": "#/$defs/ResourceRef",
+  "$defs": {
+    "Digest": {
+      "type": "string",
+      "description": "Lowercase SHA-256 content digest formatted as sha256:<64 hex chars>.",
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    },
+    "ResourceKind": {
+      "type": "string",
+      "enum": [
+        "artifact",
+        "blob",
+        "context_manifest",
+        "execution_spec",
+        "prompt",
+        "skill_bundle",
+        "skill",
+        "profile"
+      ]
+    },
+    "ResourceRef": {
+      "type": "object",
+      "required": [
+        "schema_version",
+        "kind",
+        "uri",
+        "digest"
+      ],
+      "properties": {
+        "schema_version": {
+          "const": "v1"
+        },
+        "kind": {
+          "$ref": "#/$defs/ResourceKind"
+        },
+        "uri": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "digest": {
+          "$ref": "#/$defs/Digest"
+        },
+        "size_bytes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "media_type": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "version": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}

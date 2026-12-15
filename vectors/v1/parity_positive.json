@@ -1,0 +1,534 @@
+{
+  "schema_version": "v1",
+  "canonical_vectors": [
+    {
+      "id": "empty-object",
+      "input": {},
+      "expected_canonical_json": "{}",
+      "expected_digest": "sha256:44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+    },
+    {
+      "id": "sorted-keys-and-primitives",
+      "input": {
+        "z": true,
+        "a": null,
+        "m": [
+          0,
+          -1,
+          42,
+          -9223372036854775808,
+          9223372036854775807,
+          false
+        ],
+        "nested": {
+          "b": "two",
+          "a": "one"
+        }
+      },
+      "expected_canonical_json": "{\"a\":null,\"m\":[0,-1,42,-9223372036854775808,9223372036854775807,false],\"nested\":{\"a\":\"one\",\"b\":\"two\"},\"z\":true}",
+      "expected_digest": "sha256:a67940ac4337ff8d373615216f4366b3564ef507e6834a5adc06324dfcab0303"
+    },
+    {
+      "id": "unicode-and-control-escapes",
+      "input": {
+        "greeting": "Привет 🚀",
+        "path": "a/b\\c\"d",
+        "controls": "\u0000\b\t\n\f\r\u001f"
+      },
+      "expected_canonical_json": "{\"controls\":\"\\u0000\\b\\t\\n\\f\\r\\u001f\",\"greeting\":\"Привет 🚀\",\"path\":\"a/b\\\\c\\\"d\"}",
+      "expected_digest": "sha256:504ee23e8b397d16c8526383ccf0d2e7aec1672be507cce291b0245f855c0c5b"
+    },
+    {
+      "id": "codepoint-key-sorting",
+      "input": {
+        "🚀": 4,
+        "я": 3,
+        "Б": 2,
+        "b": 1,
+        "A": 0
+      },
+      "expected_canonical_json": "{\"A\":0,\"b\":1,\"Б\":2,\"я\":3,\"🚀\":4}",
+      "expected_digest": "sha256:065ffbca618fd13c8e3aa2fd17665a8e108687ca05403a3cea5458a10c0a46c0"
+    }
+  ],
+  "contract_vectors": [
+    {
+      "id": "digest-resource-ref-full",
+      "schema": "digest.schema.json",
+      "payload": {
+        "schema_version": "v1",
+        "kind": "artifact",
+        "uri": "blob://workspace/art-001",
+        "digest": "sha256:443eaedce89b9da9d06241e5260b6f73829d1a366965e0e545a7e03e35e4afb8",
+        "size_bytes": 13,
+        "media_type": "text/plain; charset=utf-8",
+        "version": "1.0.0"
+      },
+      "expected_canonical_json": "{\"digest\":\"sha256:443eaedce89b9da9d06241e5260b6f73829d1a366965e0e545a7e03e35e4afb8\",\"kind\":\"artifact\",\"media_type\":\"text/plain; charset=utf-8\",\"schema_version\":\"v1\",\"size_bytes\":13,\"uri\":\"blob://workspace/art-001\",\"version\":\"1.0.0\"}",
+      "expected_digest": "sha256:add9d55dcf1d44e9ac5443a24f2809bd746b6aeef5c46d014dcef549c6490724"
+    },
+    {
+      "id": "digest-resource-ref-minimal",
+      "schema": "digest.schema.json",
+      "payload": {
+        "schema_version": "v1",
+        "kind": "prompt",
+        "uri": "prompt://step/1",
+        "digest": "sha256:3ad88509c22006f01c0173f865d8b7f3cb44c53a18feef62817b7e951e5c5cdd"
+      },
+      "expected_canonical_json": "{\"digest\":\"sha256:3ad88509c22006f01c0173f865d8b7f3cb44c53a18feef62817b7e951e5c5cdd\",\"kind\":\"prompt\",\"schema_version\":\"v1\",\"uri\":\"prompt://step/1\"}",
+      "expected_digest": "sha256:4f36aeb5fff6a0c0bf1f27b9a3114b65401156a9fd7046d103a723f46196fe3b"
+    },
+    {
+      "id": "error-envelope-with-details",
+      "schema": "error_code.schema.json",
+      "payload": {
+        "schema_version": "v1",
+        "code": "CONTEXT_MANIFEST_TAMPERED",
+        "category": "validation",
+        "message": "host block digest mismatch",
+        "retryable": false,
+        "details": {
+          "request_id": "req-1",
+          "actual_bytes": 128,
+          "strict": true,
+          "previous_ref": null
+        }
+      },
+      "expected_canonical_json": "{\"category\":\"validation\",\"code\":\"CONTEXT_MANIFEST_TAMPERED\",\"details\":{\"actual_bytes\":128,\"previous_ref\":null,\"request_id\":\"req-1\",\"strict\":true},\"message\":\"host block digest mismatch\",\"retryable\":false,\"schema_version\":\"v1\"}",
+      "expected_digest": "sha256:013e6aaf008d221ce4ff4f7c3fb71ceb0d7ef3234744f7089f0536df7cf23409"
+    },
+    {
+      "id": "error-envelope-minimal",
+      "schema": "error_code.schema.json",
+      "payload": {
+        "schema_version": "v1",
+        "code": "RATE_LIMITED",
+        "category": "backend",
+        "message": "provider rate limit reached",
+        "retryable": true
+      },
+      "expected_canonical_json": "{\"category\":\"backend\",\"code\":\"RATE_LIMITED\",\"message\":\"provider rate limit reached\",\"retryable\":true,\"schema_version\":\"v1\"}",
+      "expected_digest": "sha256:85b46ce7273454a5e42efd7cd6c6ae00deae57bc41ce31d0e0778d6156c32f84"
+    },
+    {
+      "id": "execution-spec-plan-compiled",
+      "schema": "execution_spec.schema.json",
+      "payload": {
+        "schema_version": "v1",
+        "spec_id": "spec-001",
+        "mode": "plan_compiled",
+        "origin": {
+          "source": "planner_revision",
+          "ref_id": "rev-42",
+          "revision_digest": "sha256:a69cb2fe1426f8fd2f2ba41f24ddc8186eacf52a7f45fa04ec8bf02f0724f817"
+        },
+        "tasks": [
+          {
+            "task_key": "T1",
+            "title": "Implement contract parser",
+            "depends_on": [],
+            "profile": "executor",
+            "instruction_ref": {
+              "schema_version": "v1",
+              "kind": "prompt",
+              "uri": "blob://instructions/T1.md",
+              "digest": "sha256:3ad88509c22006f01c0173f865d8b7f3cb44c53a18feef62817b7e951e5c5cdd"
+            },
+            "write_scope": [
+              "rust/src/**"
+            ],
+            "checks": [
+              "cargo test --lib"
+            ],
+            "review_required": true
+          }
+        ],
+        "materials": [
+          {
+            "schema_version": "v1",
+            "kind": "artifact",
+            "uri": "blob://materials/spec.md",
+            "digest": "sha256:443eaedce89b9da9d06241e5260b6f73829d1a366965e0e545a7e03e35e4afb8"
+          }
+        ],
+        "limits": {
+          "max_attempts": 3,
+          "max_rework_rounds": 2,
+          "max_review_rounds": 2,
+          "timeout_seconds": 600
+        },
+        "spec_digest": "sha256:a69cb2fe1426f8fd2f2ba41f24ddc8186eacf52a7f45fa04ec8bf02f0724f817"
+      },
+      "expected_canonical_json": "{\"limits\":{\"max_attempts\":3,\"max_review_rounds\":2,\"max_rework_rounds\":2,\"timeout_seconds\":600},\"materials\":[{\"digest\":\"sha256:443eaedce89b9da9d06241e5260b6f73829d1a366965e0e545a7e03e35e4afb8\",\"kind\":\"artifact\",\"schema_version\":\"v1\",\"uri\":\"blob://materials/spec.md\"}],\"mode\":\"plan_compiled\",\"origin\":{\"ref_id\":\"rev-42\",\"revision_digest\":\"sha256:a69cb2fe1426f8fd2f2ba41f24ddc8186eacf52a7f45fa04ec8bf02f0724f817\",\"source\":\"planner_revision\"},\"schema_version\":\"v1\",\"spec_digest\":\"sha256:a69cb2fe1426f8fd2f2ba41f24ddc8186eacf52a7f45fa04ec8bf02f0724f817\",\"spec_id\":\"spec-001\",\"tasks\":[{\"checks\":[\"cargo test --lib\"],\"depends_on\":[],\"instruction_ref\":{\"digest\":\"sha256:3ad88509c22006f01c0173f865d8b7f3cb44c53a18feef62817b7e951e5c5cdd\",\"kind\":\"prompt\",\"schema_version\":\"v1\",\"uri\":\"blob://instructions/T1.md\"},\"profile\":\"executor\",\"review_required\":true,\"task_key\":\"T1\",\"title\":\"Implement contract parser\",\"write_scope\":[\"rust/src/**\"]}]}",
+      "expected_digest": "sha256:bb30c6721f0e5724f6b9314628101165ccebd3511d9f0e9a0f24efa37c82d8ba"
+    },
+    {
+      "id": "execution-spec-adhoc",
+      "schema": "execution_spec.schema.json",
+      "payload": {
+        "schema_version": "v1",
+        "spec_id": "spec-adhoc-1",
+        "mode": "ad_hoc",
+        "origin": {
+          "source": "orch_cli",
+          "ref_id": "cli-local-1"
+        },
+        "tasks": [
+          {
+            "task_key": "T0",
+            "title": "Summarize repository layout",
+            "depends_on": [],
+            "profile": "researcher",
+            "instruction_text": "Inspect top-level files and report layout.",
+            "write_scope": [],
+            "checks": [],
+            "review_required": false
+          }
+        ],
+        "materials": [],
+        "limits": {
+          "max_attempts": 1,
+          "max_rework_rounds": 0,
+          "max_review_rounds": 0,
+          "timeout_seconds": 120
+        },
+        "spec_digest": "sha256:a69cb2fe1426f8fd2f2ba41f24ddc8186eacf52a7f45fa04ec8bf02f0724f817"
+      },
+      "expected_canonical_json": "{\"limits\":{\"max_attempts\":1,\"max_review_rounds\":0,\"max_rework_rounds\":0,\"timeout_seconds\":120},\"materials\":[],\"mode\":\"ad_hoc\",\"origin\":{\"ref_id\":\"cli-local-1\",\"source\":\"orch_cli\"},\"schema_version\":\"v1\",\"spec_digest\":\"sha256:a69cb2fe1426f8fd2f2ba41f24ddc8186eacf52a7f45fa04ec8bf02f0724f817\",\"spec_id\":\"spec-adhoc-1\",\"tasks\":[{\"checks\":[],\"depends_on\":[],\"instruction_text\":\"Inspect top-level files and report layout.\",\"profile\":\"researcher\",\"review_required\":false,\"task_key\":\"T0\",\"title\":\"Summarize repository layout\",\"write_scope\":[]}]}",
+      "expected_digest": "sha256:50954bf8c9d6f4106e012c93fca3be65cd1ec675b2365de2f1e791498f1fae85"
+    },
+    {
+      "id": "advance-decision-run-stage",
+      "schema": "advance_decision.schema.json",
+      "payload": {
+        "schema_version": "v1",
+        "task_key": "T1",
+        "expected_state_version": 4,
+        "action": "run_stage",
+        "advance_rule": "A1",
+        "stage_id": "execute",
+        "round_no": 1,
+        "reason_codes": [
+          "READY_FOR_EXECUTION"
+        ],
+        "cause_refs": [
+          {
+            "kind": "task",
+            "id": "T1"
+          }
+        ],
+        "decided_at": "2026-12-15T10:00:00Z"
+      },
+      "expected_canonical_json": "{\"action\":\"run_stage\",\"advance_rule\":\"A1\",\"cause_refs\":[{\"id\":\"T1\",\"kind\":\"task\"}],\"decided_at\":\"2026-12-15T10:00:00Z\",\"expected_state_version\":4,\"reason_codes\":[\"READY_FOR_EXECUTION\"],\"round_no\":1,\"schema_version\":\"v1\",\"stage_id\":\"execute\",\"task_key\":\"T1\"}",
+      "expected_digest": "sha256:23f6741930097f26bbf7fa0105457b19222201842234a429c09d3c72a8fb58bb"
+    },
+    {
+      "id": "advance-decision-wait-for",
+      "schema": "advance_decision.schema.json",
+      "payload": {
+        "schema_version": "v1",
+        "task_key": "T2",
+        "expected_state_version": 0,
+        "action": "wait_for",
+        "advance_rule": "G3",
+        "stage_id": null,
+        "round_no": null,
+        "reason_codes": [
+          "KILL_SWITCH"
+        ],
+        "blocking_code": "BLOCKED_BY_POLICY",
+        "cause_refs": [],
+        "decided_at": "2026-12-15T10:00:01.250Z"
+      },
+      "expected_canonical_json": "{\"action\":\"wait_for\",\"advance_rule\":\"G3\",\"blocking_code\":\"BLOCKED_BY_POLICY\",\"cause_refs\":[],\"decided_at\":\"2026-12-15T10:00:01.250Z\",\"expected_state_version\":0,\"reason_codes\":[\"KILL_SWITCH\"],\"round_no\":null,\"schema_version\":\"v1\",\"stage_id\":null,\"task_key\":\"T2\"}",
+      "expected_digest": "sha256:867d475dfff68a4d685ef34fe40ebd8920e2e0e6dd8d0c8a2ccb3f4c7d054a71"
+    },
+    {
+      "id": "context-draft-valid",
+      "schema": "context_finalization.schema.json",
+      "payload": {
+        "schema_version": "v1",
+        "kind": "context_draft",
+        "manifest_id": "cm-001",
+        "estimator_id": "cl100k_bytes_v1",
+        "total_token_limit": 32000,
+        "host_limits": {
+          "max_bytes": 65536,
+          "max_work_paths": 64
+        },
+        "blocks": [
+          {
+            "ordinal": 0,
+            "block_type": "task_contract",
+            "budget_class": "task",
+            "mandatory": true,
+            "source_ref": "task:T1",
+            "content_digest": "sha256:443eaedce89b9da9d06241e5260b6f73829d1a366965e0e545a7e03e35e4afb8",
+            "tokens_estimate": 42
+          }
+        ],
+        "host_inputs": [
+          {
+            "request_id": "req-readme",
+            "kind": "repo_file",
+            "mount": "repo",
+            "path": "README.md",
+            "required": false
+          }
+        ],
+        "draft_digest": "sha256:d9862ffa1955c21465be6d6c14de4efe9aaa2a0e0e47f66bd769d752de146a3d"
+      },
+      "expected_canonical_json": "{\"blocks\":[{\"block_type\":\"task_contract\",\"budget_class\":\"task\",\"content_digest\":\"sha256:443eaedce89b9da9d06241e5260b6f73829d1a366965e0e545a7e03e35e4afb8\",\"mandatory\":true,\"ordinal\":0,\"source_ref\":\"task:T1\",\"tokens_estimate\":42}],\"draft_digest\":\"sha256:d9862ffa1955c21465be6d6c14de4efe9aaa2a0e0e47f66bd769d752de146a3d\",\"estimator_id\":\"cl100k_bytes_v1\",\"host_inputs\":[{\"kind\":\"repo_file\",\"mount\":\"repo\",\"path\":\"README.md\",\"request_id\":\"req-readme\",\"required\":false}],\"host_limits\":{\"max_bytes\":65536,\"max_work_paths\":64},\"kind\":\"context_draft\",\"manifest_id\":\"cm-001\",\"schema_version\":\"v1\",\"total_token_limit\":32000}",
+      "expected_digest": "sha256:1a59843608da8807e4420fa9712504a373a476aeb2bccc0769cb3f340bad2ade"
+    },
+    {
+      "id": "context-finalization-valid",
+      "schema": "context_finalization.schema.json",
+      "payload": {
+        "schema_version": "v1",
+        "kind": "context_finalization",
+        "manifest_id": "cm-001",
+        "estimator_id": "cl100k_bytes_v1",
+        "draft_digest": "sha256:d9862ffa1955c21465be6d6c14de4efe9aaa2a0e0e47f66bd769d752de146a3d",
+        "host_blocks": [
+          {
+            "request_id": "req-readme",
+            "status": "ok",
+            "resolved_path": "README.md",
+            "text_digest": "sha256:443eaedce89b9da9d06241e5260b6f73829d1a366965e0e545a7e03e35e4afb8",
+            "size_bytes": 13,
+            "tokens_estimate": 4
+          },
+          {
+            "request_id": "req-optional",
+            "status": "missing",
+            "resolved_path": null,
+            "text_digest": null,
+            "size_bytes": null,
+            "tokens_estimate": null
+          }
+        ],
+        "included_refs": [
+          "task:T1",
+          "host:req-readme"
+        ],
+        "excluded": [
+          {
+            "source_ref": "host:req-optional",
+            "reason": "host_missing"
+          }
+        ],
+        "total_tokens_estimate": 46,
+        "prompt_digest": "sha256:3ad88509c22006f01c0173f865d8b7f3cb44c53a18feef62817b7e951e5c5cdd",
+        "finalization_digest": "sha256:01dc995f32206d61520d6580281c7803cc05381723be02e43c3c61266f4f3201"
+      },
+      "expected_canonical_json": "{\"draft_digest\":\"sha256:d9862ffa1955c21465be6d6c14de4efe9aaa2a0e0e47f66bd769d752de146a3d\",\"estimator_id\":\"cl100k_bytes_v1\",\"excluded\":[{\"reason\":\"host_missing\",\"source_ref\":\"host:req-optional\"}],\"finalization_digest\":\"sha256:01dc995f32206d61520d6580281c7803cc05381723be02e43c3c61266f4f3201\",\"host_blocks\":[{\"request_id\":\"req-readme\",\"resolved_path\":\"README.md\",\"size_bytes\":13,\"status\":\"ok\",\"text_digest\":\"sha256:443eaedce89b9da9d06241e5260b6f73829d1a366965e0e545a7e03e35e4afb8\",\"tokens_estimate\":4},{\"request_id\":\"req-optional\",\"resolved_path\":null,\"size_bytes\":null,\"status\":\"missing\",\"text_digest\":null,\"tokens_estimate\":null}],\"included_refs\":[\"task:T1\",\"host:req-readme\"],\"kind\":\"context_finalization\",\"manifest_id\":\"cm-001\",\"prompt_digest\":\"sha256:3ad88509c22006f01c0173f865d8b7f3cb44c53a18feef62817b7e951e5c5cdd\",\"schema_version\":\"v1\",\"total_tokens_estimate\":46}",
+      "expected_digest": "sha256:ea2b409aa5cee169249840f93358a0ffc33667e50d33405726eb9d9a56da22d6"
+    },
+    {
+      "id": "wire-event-session-started",
+      "schema": "provider_wire_event.schema.json",
+      "payload": {
+        "schema_version": "v1",
+        "event_type": "session_started",
+        "seq": 1,
+        "at": "2026-12-15T10:00:00Z",
+        "session_ref": "sess-001",
+        "model": "gpt-5",
+        "runtime_version": "0.1.0"
+      },
+      "expected_canonical_json": "{\"at\":\"2026-12-15T10:00:00Z\",\"event_type\":\"session_started\",\"model\":\"gpt-5\",\"runtime_version\":\"0.1.0\",\"schema_version\":\"v1\",\"seq\":1,\"session_ref\":\"sess-001\"}",
+      "expected_digest": "sha256:fe7344d6a24c800815c0b386fc5bbb2ea94dc5041e40338d8ad5d1b09025e444"
+    },
+    {
+      "id": "wire-event-text-delta",
+      "schema": "provider_wire_event.schema.json",
+      "payload": {
+        "schema_version": "v1",
+        "event_type": "text_delta",
+        "seq": 2,
+        "at": "2026-12-15T10:00:01Z",
+        "channel": "assistant",
+        "text": "Привет!"
+      },
+      "expected_canonical_json": "{\"at\":\"2026-12-15T10:00:01Z\",\"channel\":\"assistant\",\"event_type\":\"text_delta\",\"schema_version\":\"v1\",\"seq\":2,\"text\":\"Привет!\"}",
+      "expected_digest": "sha256:6178b175a64ebff102fba0009f8eaccae057743c0364b4922877ecfeae1abc85"
+    },
+    {
+      "id": "wire-event-tool-requested",
+      "schema": "provider_wire_event.schema.json",
+      "payload": {
+        "schema_version": "v1",
+        "event_type": "tool_requested",
+        "seq": 3,
+        "at": "2026-12-15T10:00:02Z",
+        "call_id": "call-1",
+        "tool": "read_file",
+        "args_preview": "{\"path\":\"README.md\"}",
+        "args_digest": "sha256:7d6441497d2a000b8143602a7817c90abe7db88e139f89c062a1c36cfe0ad9d6"
+      },
+      "expected_canonical_json": "{\"args_digest\":\"sha256:7d6441497d2a000b8143602a7817c90abe7db88e139f89c062a1c36cfe0ad9d6\",\"args_preview\":\"{\\\"path\\\":\\\"README.md\\\"}\",\"at\":\"2026-12-15T10:00:02Z\",\"call_id\":\"call-1\",\"event_type\":\"tool_requested\",\"schema_version\":\"v1\",\"seq\":3,\"tool\":\"read_file\"}",
+      "expected_digest": "sha256:430f91825f4186dfd523de069a0c9ca8dcbf3e122568215b477617d5c804b1d0"
+    },
+    {
+      "id": "wire-event-tool-completed",
+      "schema": "provider_wire_event.schema.json",
+      "payload": {
+        "schema_version": "v1",
+        "event_type": "tool_completed",
+        "seq": 4,
+        "at": "2026-12-15T10:00:03Z",
+        "call_id": "call-1",
+        "status": "ok",
+        "duration_ms": 12
+      },
+      "expected_canonical_json": "{\"at\":\"2026-12-15T10:00:03Z\",\"call_id\":\"call-1\",\"duration_ms\":12,\"event_type\":\"tool_completed\",\"schema_version\":\"v1\",\"seq\":4,\"status\":\"ok\"}",
+      "expected_digest": "sha256:90c6cee72d32d60e6cff4e6fa2dfbd0686857d198acfa7372cc01524c39721e6"
+    },
+    {
+      "id": "wire-event-usage-reported",
+      "schema": "provider_wire_event.schema.json",
+      "payload": {
+        "schema_version": "v1",
+        "event_type": "usage_reported",
+        "seq": 5,
+        "at": "2026-12-15T10:00:04Z",
+        "input_tokens": 1200,
+        "output_tokens": 340,
+        "cached_input_tokens": 800,
+        "cumulative": true
+      },
+      "expected_canonical_json": "{\"at\":\"2026-12-15T10:00:04Z\",\"cached_input_tokens\":800,\"cumulative\":true,\"event_type\":\"usage_reported\",\"input_tokens\":1200,\"output_tokens\":340,\"schema_version\":\"v1\",\"seq\":5}",
+      "expected_digest": "sha256:bb00b2ac1d95073ba10348739f1c7683efeddb3bda3f3d2f7adcf867d0311db0"
+    },
+    {
+      "id": "wire-event-checkpoint-available",
+      "schema": "provider_wire_event.schema.json",
+      "payload": {
+        "schema_version": "v1",
+        "event_type": "checkpoint_available",
+        "seq": 6,
+        "at": "2026-12-15T10:00:05Z",
+        "session_ref": "sess-001"
+      },
+      "expected_canonical_json": "{\"at\":\"2026-12-15T10:00:05Z\",\"event_type\":\"checkpoint_available\",\"schema_version\":\"v1\",\"seq\":6,\"session_ref\":\"sess-001\"}",
+      "expected_digest": "sha256:5853711d199d71362d47ef090b9ec1ac00de75fade7a1287ffc2036b2e9ef40c"
+    },
+    {
+      "id": "wire-event-cancel-ignored",
+      "schema": "provider_wire_event.schema.json",
+      "payload": {
+        "schema_version": "v1",
+        "event_type": "cancel_ignored",
+        "seq": 7,
+        "at": "2026-12-15T10:00:06Z",
+        "signal": "SIGTERM"
+      },
+      "expected_canonical_json": "{\"at\":\"2026-12-15T10:00:06Z\",\"event_type\":\"cancel_ignored\",\"schema_version\":\"v1\",\"seq\":7,\"signal\":\"SIGTERM\"}",
+      "expected_digest": "sha256:ce5480f5fa1710c993411485c2840e6011c92a6c4dfc54ddcec0a0c1edfcaf59"
+    },
+    {
+      "id": "wire-event-session-completed",
+      "schema": "provider_wire_event.schema.json",
+      "payload": {
+        "schema_version": "v1",
+        "event_type": "session_completed",
+        "seq": 8,
+        "at": "2026-12-15T10:00:07Z",
+        "stop_reason": "end_turn",
+        "final_text_digest": "sha256:443eaedce89b9da9d06241e5260b6f73829d1a366965e0e545a7e03e35e4afb8"
+      },
+      "expected_canonical_json": "{\"at\":\"2026-12-15T10:00:07Z\",\"event_type\":\"session_completed\",\"final_text_digest\":\"sha256:443eaedce89b9da9d06241e5260b6f73829d1a366965e0e545a7e03e35e4afb8\",\"schema_version\":\"v1\",\"seq\":8,\"stop_reason\":\"end_turn\"}",
+      "expected_digest": "sha256:06f86269297010614831ed4a45924f2a9127d4318cb2ef2468986947d6cfde5c"
+    },
+    {
+      "id": "wire-event-session-failed",
+      "schema": "provider_wire_event.schema.json",
+      "payload": {
+        "schema_version": "v1",
+        "event_type": "session_failed",
+        "seq": 9,
+        "at": "2026-12-15T10:00:08Z",
+        "error_code": "RUNTIME_TIMEOUT",
+        "message": "provider timed out after 120s",
+        "retryable": true
+      },
+      "expected_canonical_json": "{\"at\":\"2026-12-15T10:00:08Z\",\"error_code\":\"RUNTIME_TIMEOUT\",\"event_type\":\"session_failed\",\"message\":\"provider timed out after 120s\",\"retryable\":true,\"schema_version\":\"v1\",\"seq\":9}",
+      "expected_digest": "sha256:5c442e4bfbf0f9f544d2476935a2589737862f80f316c45223cd4cdc4a8d4211"
+    },
+    {
+      "id": "hook-decision-deny",
+      "schema": "hook_decision.schema.json",
+      "payload": {
+        "schema_version": "v1",
+        "surface": "git_guardrails",
+        "mode": "strict",
+        "verdict": "deny",
+        "reason_code": "GIT_FORCE_PUSH_BLOCKED",
+        "user_message": "Force push is blocked by host policy.",
+        "agent_message": "Do not run git push --force.",
+        "additional_context": null
+      },
+      "expected_canonical_json": "{\"additional_context\":null,\"agent_message\":\"Do not run git push --force.\",\"mode\":\"strict\",\"reason_code\":\"GIT_FORCE_PUSH_BLOCKED\",\"schema_version\":\"v1\",\"surface\":\"git_guardrails\",\"user_message\":\"Force push is blocked by host policy.\",\"verdict\":\"deny\"}",
+      "expected_digest": "sha256:2fa42785cbbf6d14ced3fd85dfc94d07128cd8ee06e19dd41690eb7b84df2c85"
+    },
+    {
+      "id": "hook-decision-allow",
+      "schema": "hook_decision.schema.json",
+      "payload": {
+        "schema_version": "v1",
+        "surface": "safe_dirs",
+        "mode": "strict",
+        "verdict": "allow",
+        "reason_code": null,
+        "user_message": null,
+        "agent_message": null,
+        "additional_context": null
+      },
+      "expected_canonical_json": "{\"additional_context\":null,\"agent_message\":null,\"mode\":\"strict\",\"reason_code\":null,\"schema_version\":\"v1\",\"surface\":\"safe_dirs\",\"user_message\":null,\"verdict\":\"allow\"}",
+      "expected_digest": "sha256:4b59fd4133256f92a05134a7181e4697322db25e4e916588a8dd0c340352952e"
+    },
+    {
+      "id": "skill-bundle-manifest-orch-builtin",
+      "schema": "skill_bundle_manifest.schema.json",
+      "payload": {
+        "schema_version": "v1",
+        "bundle_id": "orch-builtin",
+        "bundle_version": "0.1.0",
+        "publisher": "academici/orch",
+        "license": "MIT OR Apache-2.0",
+        "archive_digest": "sha256:84f823b69f6f32dc2c3babf7d469d2967e748fac51351cf59410a998266ddb17",
+        "skills": [
+          {
+            "key": "research-method",
+            "version": "1.0.0",
+            "path": "skills/research-method/SKILL.md",
+            "digest": "sha256:1707a6ba2c66d54d9afb11fee1e0af370e18b270135b7be4d35be6fdb2e77bee",
+            "license": "MIT",
+            "roles": [
+              "researcher",
+              "executor"
+            ],
+            "requires": []
+          },
+          {
+            "key": "review-checklist",
+            "version": "1.0.0",
+            "path": "skills/review-checklist/SKILL.md",
+            "digest": "sha256:0f5ddf004cda0e9e7efe0ec05135efbf66392d2608faa013b75b2c65378c8ff8",
+            "license": "Apache-2.0",
+            "roles": [
+              "reviewer"
+            ],
+            "requires": [
+              "research-method"
+            ]
+          }
+        ]
+      },
+      "expected_canonical_json": "{\"archive_digest\":\"sha256:84f823b69f6f32dc2c3babf7d469d2967e748fac51351cf59410a998266ddb17\",\"bundle_id\":\"orch-builtin\",\"bundle_version\":\"0.1.0\",\"license\":\"MIT OR Apache-2.0\",\"publisher\":\"academici/orch\",\"schema_version\":\"v1\",\"skills\":[{\"digest\":\"sha256:1707a6ba2c66d54d9afb11fee1e0af370e18b270135b7be4d35be6fdb2e77bee\",\"key\":\"research-method\",\"license\":\"MIT\",\"path\":\"skills/research-method/SKILL.md\",\"requires\":[],\"roles\":[\"researcher\",\"executor\"],\"version\":\"1.0.0\"},{\"digest\":\"sha256:0f5ddf004cda0e9e7efe0ec05135efbf66392d2608faa013b75b2c65378c8ff8\",\"key\":\"review-checklist\",\"license\":\"Apache-2.0\",\"path\":\"skills/review-checklist/SKILL.md\",\"requires\":[\"research-method\"],\"roles\":[\"reviewer\"],\"version\":\"1.0.0\"}]}",
+      "expected_digest": "sha256:b630fcf71a6e8db8658ba40d7a3be23e5a7ab4d5d012c260cb602269069225e9"
+    }
+  ]
+}

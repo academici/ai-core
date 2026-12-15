@@ -1,0 +1,112 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://academici.dev/schemas/v1/error_code.schema.json",
+  "title": "ErrorEnvelope",
+  "description": "Minimal shared error code subset, category taxonomy, and structured error envelope across academici/orch, academici/planner, and academici/skills.",
+  "x-consumers": [
+    "orch",
+    "planner",
+    "skills"
+  ],
+  "$ref": "#/$defs/ErrorEnvelope",
+  "$defs": {
+    "ErrorCategory": {
+      "type": "string",
+      "enum": [
+        "validation",
+        "conflict",
+        "precondition",
+        "forbidden",
+        "unauthenticated",
+        "not_found",
+        "capability",
+        "backend",
+        "outcome_unknown",
+        "waiting",
+        "internal"
+      ]
+    },
+    "ErrorCode": {
+      "type": "string",
+      "enum": [
+        "SCHEMA_INVALID",
+        "INVALID_REFERENCE",
+        "NOT_FOUND",
+        "VERSION_CONFLICT",
+        "IDEMPOTENCY_KEY_REUSED",
+        "UNAUTHENTICATED",
+        "FORBIDDEN",
+        "BLOB_DIGEST_MISMATCH",
+        "CONTEXT_INPUT_MISSING",
+        "CONTEXT_MANIFEST_TAMPERED",
+        "CONTEXT_OVER_BUDGET",
+        "POLICY_DENIED",
+        "WRITE_SCOPE_VIOLATION",
+        "LEASE_LOST",
+        "BUDGET_EXHAUSTED",
+        "REWORK_LIMIT_REACHED",
+        "CAPABILITY_UNAVAILABLE",
+        "RUNTIME_TIMEOUT",
+        "RUNTIME_CRASHED",
+        "RATE_LIMITED",
+        "QUOTA_EXHAUSTED",
+        "SESSION_CANCELLED",
+        "CANCEL_IGNORED",
+        "OUTCOME_UNKNOWN",
+        "HOOK_BACKEND_UNAVAILABLE",
+        "EXTENSION_DIGEST_CONFLICT",
+        "EXTENSION_INCOMPATIBLE",
+        "BACKEND_UNAVAILABLE",
+        "INTERNAL_ERROR"
+      ]
+    },
+    "ErrorDetailValue": {
+      "type": [
+        "string",
+        "integer",
+        "boolean",
+        "null"
+      ]
+    },
+    "ErrorEnvelope": {
+      "type": "object",
+      "required": [
+        "schema_version",
+        "code",
+        "category",
+        "message",
+        "retryable"
+      ],
+      "properties": {
+        "schema_version": {
+          "const": "v1"
+        },
+        "code": {
+          "$ref": "#/$defs/ErrorCode"
+        },
+        "category": {
+          "$ref": "#/$defs/ErrorCategory"
+        },
+        "message": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        },
+        "retryable": {
+          "type": "boolean"
+        },
+        "details": {
+          "type": "object",
+          "propertyNames": {
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/ErrorDetailValue"
+          }
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}

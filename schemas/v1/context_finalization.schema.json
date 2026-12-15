@@ -1,0 +1,341 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://academici.dev/schemas/v1/context_finalization.schema.json",
+  "title": "ContextDocument",
+  "description": "Two-phase context assembly contracts (Phase-A ContextDraft and Phase-B ContextFinalization) including estimator_id and canonical JSON digests, shared between academici/planner and academici/orch.",
+  "x-consumers": [
+    "orch",
+    "planner"
+  ],
+  "oneOf": [
+    {
+      "$ref": "#/$defs/ContextDraft"
+    },
+    {
+      "$ref": "#/$defs/ContextFinalization"
+    }
+  ],
+  "$defs": {
+    "BudgetClass": {
+      "type": "string",
+      "enum": [
+        "core",
+        "task",
+        "supporting",
+        "retrieval"
+      ]
+    },
+    "HostInputKind": {
+      "type": "string",
+      "enum": [
+        "repo_file",
+        "repo_instructions",
+        "dependency_manifest",
+        "git_diff",
+        "research_query"
+      ]
+    },
+    "HostReadStatus": {
+      "type": "string",
+      "enum": [
+        "ok",
+        "missing",
+        "denied",
+        "truncated",
+        "oversized",
+        "error"
+      ]
+    },
+    "HostLimits": {
+      "type": "object",
+      "required": [
+        "max_bytes",
+        "max_work_paths"
+      ],
+      "properties": {
+        "max_bytes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "max_work_paths": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false
+    },
+    "DraftBlockMeta": {
+      "type": "object",
+      "required": [
+        "ordinal",
+        "block_type",
+        "budget_class",
+        "mandatory",
+        "source_ref",
+        "content_digest",
+        "tokens_estimate"
+      ],
+      "properties": {
+        "ordinal": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "block_type": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "budget_class": {
+          "$ref": "#/$defs/BudgetClass"
+        },
+        "mandatory": {
+          "type": "boolean"
+        },
+        "source_ref": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "content_digest": {
+          "$ref": "https://academici.dev/schemas/v1/digest.schema.json#/$defs/Digest"
+        },
+        "tokens_estimate": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false
+    },
+    "HostInputRequestSpec": {
+      "type": "object",
+      "required": [
+        "request_id",
+        "kind",
+        "mount",
+        "path",
+        "required"
+      ],
+      "properties": {
+        "request_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "kind": {
+          "$ref": "#/$defs/HostInputKind"
+        },
+        "mount": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "path": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "required": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false
+    },
+    "HostBlockResult": {
+      "type": "object",
+      "required": [
+        "request_id",
+        "status",
+        "resolved_path",
+        "text_digest",
+        "size_bytes",
+        "tokens_estimate"
+      ],
+      "properties": {
+        "request_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "status": {
+          "$ref": "#/$defs/HostReadStatus"
+        },
+        "resolved_path": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "text_digest": {
+          "oneOf": [
+            {
+              "$ref": "https://academici.dev/schemas/v1/digest.schema.json#/$defs/Digest"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "size_bytes": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "tokens_estimate": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false
+    },
+    "ExcludedBlock": {
+      "type": "object",
+      "required": [
+        "source_ref",
+        "reason"
+      ],
+      "properties": {
+        "source_ref": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        }
+      },
+      "additionalProperties": false
+    },
+    "ContextDraft": {
+      "type": "object",
+      "required": [
+        "schema_version",
+        "kind",
+        "manifest_id",
+        "estimator_id",
+        "total_token_limit",
+        "host_limits",
+        "blocks",
+        "host_inputs",
+        "draft_digest"
+      ],
+      "properties": {
+        "schema_version": {
+          "const": "v1"
+        },
+        "kind": {
+          "const": "context_draft"
+        },
+        "manifest_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "estimator_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "total_token_limit": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "host_limits": {
+          "$ref": "#/$defs/HostLimits"
+        },
+        "blocks": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/DraftBlockMeta"
+          }
+        },
+        "host_inputs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/HostInputRequestSpec"
+          }
+        },
+        "draft_digest": {
+          "$ref": "https://academici.dev/schemas/v1/digest.schema.json#/$defs/Digest"
+        }
+      },
+      "additionalProperties": false
+    },
+    "ContextFinalization": {
+      "type": "object",
+      "required": [
+        "schema_version",
+        "kind",
+        "manifest_id",
+        "estimator_id",
+        "draft_digest",
+        "host_blocks",
+        "included_refs",
+        "excluded",
+        "total_tokens_estimate",
+        "prompt_digest",
+        "finalization_digest"
+      ],
+      "properties": {
+        "schema_version": {
+          "const": "v1"
+        },
+        "kind": {
+          "const": "context_finalization"
+        },
+        "manifest_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "estimator_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "draft_digest": {
+          "$ref": "https://academici.dev/schemas/v1/digest.schema.json#/$defs/Digest"
+        },
+        "host_blocks": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/HostBlockResult"
+          }
+        },
+        "included_refs": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          }
+        },
+        "excluded": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ExcludedBlock"
+          }
+        },
+        "total_tokens_estimate": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "prompt_digest": {
+          "$ref": "https://academici.dev/schemas/v1/digest.schema.json#/$defs/Digest"
+        },
+        "finalization_digest": {
+          "$ref": "https://academici.dev/schemas/v1/digest.schema.json#/$defs/Digest"
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}

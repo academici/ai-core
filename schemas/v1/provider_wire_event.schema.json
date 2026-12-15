@@ -1,0 +1,419 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://academici.dev/schemas/v1/provider_wire_event.schema.json",
+  "title": "ProviderWireEvent",
+  "description": "Normalized provider session wire event stream shared by academici/orch, academici/planner, and AgentHub.",
+  "x-consumers": [
+    "orch",
+    "planner",
+    "agenthub"
+  ],
+  "oneOf": [
+    {
+      "$ref": "#/$defs/SessionStartedEvent"
+    },
+    {
+      "$ref": "#/$defs/TextDeltaEvent"
+    },
+    {
+      "$ref": "#/$defs/ToolRequestedEvent"
+    },
+    {
+      "$ref": "#/$defs/ToolCompletedEvent"
+    },
+    {
+      "$ref": "#/$defs/UsageReportedEvent"
+    },
+    {
+      "$ref": "#/$defs/CheckpointAvailableEvent"
+    },
+    {
+      "$ref": "#/$defs/CancelIgnoredEvent"
+    },
+    {
+      "$ref": "#/$defs/SessionCompletedEvent"
+    },
+    {
+      "$ref": "#/$defs/SessionFailedEvent"
+    }
+  ],
+  "$defs": {
+    "UtcTimestamp": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,9})?Z$"
+    },
+    "SessionStartedEvent": {
+      "type": "object",
+      "required": [
+        "schema_version",
+        "event_type",
+        "seq",
+        "at",
+        "session_ref",
+        "model",
+        "runtime_version"
+      ],
+      "properties": {
+        "schema_version": {
+          "const": "v1"
+        },
+        "event_type": {
+          "const": "session_started"
+        },
+        "seq": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "at": {
+          "$ref": "#/$defs/UtcTimestamp"
+        },
+        "session_ref": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "model": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "runtime_version": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "maxLength": 128
+        }
+      },
+      "additionalProperties": false
+    },
+    "TextDeltaEvent": {
+      "type": "object",
+      "required": [
+        "schema_version",
+        "event_type",
+        "seq",
+        "at",
+        "channel",
+        "text"
+      ],
+      "properties": {
+        "schema_version": {
+          "const": "v1"
+        },
+        "event_type": {
+          "const": "text_delta"
+        },
+        "seq": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "at": {
+          "$ref": "#/$defs/UtcTimestamp"
+        },
+        "channel": {
+          "type": "string",
+          "enum": [
+            "assistant",
+            "reasoning"
+          ]
+        },
+        "text": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "ToolRequestedEvent": {
+      "type": "object",
+      "required": [
+        "schema_version",
+        "event_type",
+        "seq",
+        "at",
+        "call_id",
+        "tool",
+        "args_preview",
+        "args_digest"
+      ],
+      "properties": {
+        "schema_version": {
+          "const": "v1"
+        },
+        "event_type": {
+          "const": "tool_requested"
+        },
+        "seq": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "at": {
+          "$ref": "#/$defs/UtcTimestamp"
+        },
+        "call_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "tool": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "args_preview": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "args_digest": {
+          "$ref": "https://academici.dev/schemas/v1/digest.schema.json#/$defs/Digest"
+        }
+      },
+      "additionalProperties": false
+    },
+    "ToolCompletedEvent": {
+      "type": "object",
+      "required": [
+        "schema_version",
+        "event_type",
+        "seq",
+        "at",
+        "call_id",
+        "status",
+        "duration_ms"
+      ],
+      "properties": {
+        "schema_version": {
+          "const": "v1"
+        },
+        "event_type": {
+          "const": "tool_completed"
+        },
+        "seq": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "at": {
+          "$ref": "#/$defs/UtcTimestamp"
+        },
+        "call_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "ok",
+            "error",
+            "denied"
+          ]
+        },
+        "duration_ms": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false
+    },
+    "UsageReportedEvent": {
+      "type": "object",
+      "required": [
+        "schema_version",
+        "event_type",
+        "seq",
+        "at",
+        "input_tokens",
+        "output_tokens",
+        "cached_input_tokens",
+        "cumulative"
+      ],
+      "properties": {
+        "schema_version": {
+          "const": "v1"
+        },
+        "event_type": {
+          "const": "usage_reported"
+        },
+        "seq": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "at": {
+          "$ref": "#/$defs/UtcTimestamp"
+        },
+        "input_tokens": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "output_tokens": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "cached_input_tokens": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "cumulative": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false
+    },
+    "CheckpointAvailableEvent": {
+      "type": "object",
+      "required": [
+        "schema_version",
+        "event_type",
+        "seq",
+        "at",
+        "session_ref"
+      ],
+      "properties": {
+        "schema_version": {
+          "const": "v1"
+        },
+        "event_type": {
+          "const": "checkpoint_available"
+        },
+        "seq": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "at": {
+          "$ref": "#/$defs/UtcTimestamp"
+        },
+        "session_ref": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        }
+      },
+      "additionalProperties": false
+    },
+    "CancelIgnoredEvent": {
+      "type": "object",
+      "required": [
+        "schema_version",
+        "event_type",
+        "seq",
+        "at",
+        "signal"
+      ],
+      "properties": {
+        "schema_version": {
+          "const": "v1"
+        },
+        "event_type": {
+          "const": "cancel_ignored"
+        },
+        "seq": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "at": {
+          "$ref": "#/$defs/UtcTimestamp"
+        },
+        "signal": {
+          "type": "string",
+          "enum": [
+            "SIGINT",
+            "SIGTERM"
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "SessionCompletedEvent": {
+      "type": "object",
+      "required": [
+        "schema_version",
+        "event_type",
+        "seq",
+        "at",
+        "stop_reason",
+        "final_text_digest"
+      ],
+      "properties": {
+        "schema_version": {
+          "const": "v1"
+        },
+        "event_type": {
+          "const": "session_completed"
+        },
+        "seq": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "at": {
+          "$ref": "#/$defs/UtcTimestamp"
+        },
+        "stop_reason": {
+          "type": "string",
+          "enum": [
+            "end_turn",
+            "max_turns",
+            "max_tokens",
+            "stop_sequence",
+            "other"
+          ]
+        },
+        "final_text_digest": {
+          "$ref": "https://academici.dev/schemas/v1/digest.schema.json#/$defs/Digest"
+        }
+      },
+      "additionalProperties": false
+    },
+    "SessionFailedEvent": {
+      "type": "object",
+      "required": [
+        "schema_version",
+        "event_type",
+        "seq",
+        "at",
+        "error_code",
+        "message",
+        "retryable"
+      ],
+      "properties": {
+        "schema_version": {
+          "const": "v1"
+        },
+        "event_type": {
+          "const": "session_failed"
+        },
+        "seq": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "at": {
+          "$ref": "#/$defs/UtcTimestamp"
+        },
+        "error_code": {
+          "$ref": "https://academici.dev/schemas/v1/error_code.schema.json#/$defs/ErrorCode"
+        },
+        "message": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        },
+        "retryable": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}

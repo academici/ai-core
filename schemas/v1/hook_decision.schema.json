@@ -1,0 +1,91 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://academici.dev/schemas/v1/hook_decision.schema.json",
+  "title": "HookDecision",
+  "description": "Policy and interactive hook evaluation decision produced by academici/orch and consumed by academici/planner and client integrations.",
+  "x-consumers": [
+    "orch",
+    "planner"
+  ],
+  "$ref": "#/$defs/HookDecision",
+  "$defs": {
+    "HookMode": {
+      "type": "string",
+      "enum": [
+        "off",
+        "warn",
+        "strict"
+      ]
+    },
+    "HookVerdict": {
+      "type": "string",
+      "enum": [
+        "none",
+        "allow",
+        "warn",
+        "ask",
+        "deny",
+        "context"
+      ]
+    },
+    "HookDecision": {
+      "type": "object",
+      "required": [
+        "schema_version",
+        "surface",
+        "mode",
+        "verdict",
+        "reason_code",
+        "user_message",
+        "agent_message",
+        "additional_context"
+      ],
+      "properties": {
+        "schema_version": {
+          "const": "v1"
+        },
+        "surface": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "mode": {
+          "$ref": "#/$defs/HookMode"
+        },
+        "verdict": {
+          "$ref": "#/$defs/HookVerdict"
+        },
+        "reason_code": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "user_message": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 1000
+        },
+        "agent_message": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 1000
+        },
+        "additional_context": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 8000
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}

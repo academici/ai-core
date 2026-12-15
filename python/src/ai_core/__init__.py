@@ -11,6 +11,70 @@ from referencing import Registry, Resource
 from referencing.exceptions import NoSuchResource
 from referencing.jsonschema import DRAFT202012
 
+from ai_core.canonical import (
+    CanonicalError,
+    canonical_json_bytes,
+    canonical_json_digest,
+    canonical_json_str,
+    is_valid_digest,
+    parse_canonical_json,
+    require_valid_digest,
+    sha256_bytes,
+    sha256_text,
+)
+from ai_core.contracts import (
+    CONTRACT_SCHEMA_FILES,
+    AdvanceActionKind,
+    AdvanceDecision,
+    BudgetClass,
+    CancelIgnoredEvent,
+    CancelSignal,
+    CauseRef,
+    CheckpointAvailableEvent,
+    ContextDocument,
+    ContextDraft,
+    ContextFinalization,
+    ContractDocument,
+    ContractValidationError,
+    DraftBlockMeta,
+    ErrorCategory,
+    ErrorCode,
+    ErrorEnvelope,
+    ExcludedBlock,
+    ExecutionLimits,
+    ExecutionMode,
+    ExecutionOrigin,
+    ExecutionSpec,
+    ExecutionTaskSpec,
+    HookDecision,
+    HookMode,
+    HookVerdict,
+    HostBlockResult,
+    HostInputKind,
+    HostInputRequestSpec,
+    HostLimits,
+    HostReadStatus,
+    OriginSource,
+    ProviderWireEvent,
+    ResourceKind,
+    ResourceRef,
+    SessionCompletedEvent,
+    SessionFailedEvent,
+    SessionStartedEvent,
+    SkillBundleEntry,
+    SkillBundleManifest,
+    StopReason,
+    TextChannel,
+    TextDeltaEvent,
+    ToolCallStatus,
+    ToolCompletedEvent,
+    ToolRequestedEvent,
+    UsageReportedEvent,
+    parse_context_document,
+    parse_contract,
+    parse_provider_wire_event,
+)
+
 SCHEMA_VERSION = "v1"
 SCHEMA_DIALECT_2020_12 = "https://json-schema.org/draft/2020-12/schema"
 
@@ -92,21 +156,94 @@ def validate_instance(
 ) -> None:
     """Validate ``instance`` against ``schema`` offline using Draft 2020-12."""
     validate_schema_document(schema)
-    active_registry = (
-        Registry(retrieve=_forbid_network_retrieve) if registry is None else registry
-    )
+    active_registry = Registry(retrieve=_forbid_network_retrieve) if registry is None else registry
     validator = Draft202012Validator(schema, registry=active_registry)
     validator.validate(instance)
 
 
+def validate_contract(
+    schema_name: str,
+    instance: Any,
+    *,
+    version: str = SCHEMA_VERSION,
+    root: Path | None = None,
+    registry: Registry[Any] | None = None,
+) -> ContractDocument:
+    """Validate ``instance`` offline against both Draft 2020-12 JSON Schema and typed contract."""
+    active_registry = build_offline_registry(version, root=root) if registry is None else registry
+    schema = load_schema(schema_name, version, root=root)
+    validate_instance(instance, schema, registry=active_registry)
+    return parse_contract(schema_name, instance)
+
+
 __all__ = [
+    "CONTRACT_SCHEMA_FILES",
     "SCHEMA_DIALECT_2020_12",
     "SCHEMA_VERSION",
+    "AdvanceActionKind",
+    "AdvanceDecision",
+    "BudgetClass",
+    "CancelIgnoredEvent",
+    "CancelSignal",
+    "CanonicalError",
+    "CauseRef",
+    "CheckpointAvailableEvent",
+    "ContextDocument",
+    "ContextDraft",
+    "ContextFinalization",
+    "ContractDocument",
+    "ContractValidationError",
+    "DraftBlockMeta",
+    "ErrorCategory",
+    "ErrorCode",
+    "ErrorEnvelope",
+    "ExcludedBlock",
+    "ExecutionLimits",
+    "ExecutionMode",
+    "ExecutionOrigin",
+    "ExecutionSpec",
+    "ExecutionTaskSpec",
+    "HookDecision",
+    "HookMode",
+    "HookVerdict",
+    "HostBlockResult",
+    "HostInputKind",
+    "HostInputRequestSpec",
+    "HostLimits",
+    "HostReadStatus",
+    "OriginSource",
+    "ProviderWireEvent",
+    "ResourceKind",
+    "ResourceRef",
+    "SessionCompletedEvent",
+    "SessionFailedEvent",
+    "SessionStartedEvent",
+    "SkillBundleEntry",
+    "SkillBundleManifest",
+    "StopReason",
+    "TextChannel",
+    "TextDeltaEvent",
+    "ToolCallStatus",
+    "ToolCompletedEvent",
+    "ToolRequestedEvent",
+    "UsageReportedEvent",
     "build_offline_registry",
+    "canonical_json_bytes",
+    "canonical_json_digest",
+    "canonical_json_str",
+    "is_valid_digest",
     "list_schemas",
     "load_schema",
+    "parse_canonical_json",
+    "parse_context_document",
+    "parse_contract",
+    "parse_provider_wire_event",
     "repo_root",
+    "require_valid_digest",
     "schemas_dir",
+    "sha256_bytes",
+    "sha256_text",
+    "validate_contract",
     "validate_instance",
     "validate_schema_document",
     "vectors_dir",

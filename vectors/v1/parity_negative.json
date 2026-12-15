@@ -1,0 +1,1100 @@
+{
+  "schema_version": "v1",
+  "canonical_negative_vectors": [
+    {
+      "id": "float-top-level",
+      "input_json": "{\"score\": 1.5}",
+      "expected_error_kind": "float_not_allowed"
+    },
+    {
+      "id": "float-whole-number",
+      "input_json": "{\"items\": [1, 2.0]}",
+      "expected_error_kind": "float_not_allowed"
+    },
+    {
+      "id": "float-scientific",
+      "input_json": "{\"rate\": 1e5}",
+      "expected_error_kind": "float_not_allowed"
+    },
+    {
+      "id": "duplicate-object-key",
+      "input_json": "{\"a\": 1, \"a\": 2}",
+      "expected_error_kind": "duplicate_key"
+    },
+    {
+      "id": "integer-overflow-i64",
+      "input_json": "{\"big\": 9223372036854775808}",
+      "expected_error_kind": "integer_out_of_range"
+    }
+  ],
+  "contract_negative_vectors": [
+    {
+      "id": "digest-uppercase-hex",
+      "schema": "digest.schema.json",
+      "reason": "uppercase hex in digest",
+      "payload": {
+        "schema_version": "v1",
+        "kind": "prompt",
+        "uri": "prompt://step/1",
+        "digest": "shA256:3Ad88509C22006f01C0173f865d8B7f3CB44C53A18feef62817B7e951e5C5Cdd"
+      }
+    },
+    {
+      "id": "execution-spec-wrong-digest-algo",
+      "schema": "execution_spec.schema.json",
+      "reason": "non-sha256 digest prefix",
+      "payload": {
+        "schema_version": "v1",
+        "spec_id": "spec-adhoc-1",
+        "mode": "ad_hoc",
+        "origin": {
+          "source": "orch_cli",
+          "ref_id": "cli-local-1"
+        },
+        "tasks": [
+          {
+            "task_key": "T0",
+            "title": "Summarize repository layout",
+            "depends_on": [],
+            "profile": "researcher",
+            "instruction_text": "Inspect top-level files and report layout.",
+            "write_scope": [],
+            "checks": [],
+            "review_required": false
+          }
+        ],
+        "materials": [],
+        "limits": {
+          "max_attempts": 1,
+          "max_rework_rounds": 0,
+          "max_review_rounds": 0,
+          "timeout_seconds": 120
+        },
+        "spec_digest": "md5:00000000000000000000000000000000"
+      }
+    },
+    {
+      "id": "context-finalization-short-digest",
+      "schema": "context_finalization.schema.json",
+      "reason": "digest shorter than 64 hex chars",
+      "payload": {
+        "schema_version": "v1",
+        "kind": "context_finalization",
+        "manifest_id": "cm-001",
+        "estimator_id": "cl100k_bytes_v1",
+        "draft_digest": "sha256:000000000000000000000000000000000000000000000000000000000000000",
+        "host_blocks": [
+          {
+            "request_id": "req-readme",
+            "status": "ok",
+            "resolved_path": "README.md",
+            "text_digest": "sha256:443eaedce89b9da9d06241e5260b6f73829d1a366965e0e545a7e03e35e4afb8",
+            "size_bytes": 13,
+            "tokens_estimate": 4
+          },
+          {
+            "request_id": "req-optional",
+            "status": "missing",
+            "resolved_path": null,
+            "text_digest": null,
+            "size_bytes": null,
+            "tokens_estimate": null
+          }
+        ],
+        "included_refs": [
+          "task:T1",
+          "host:req-readme"
+        ],
+        "excluded": [
+          {
+            "source_ref": "host:req-optional",
+            "reason": "host_missing"
+          }
+        ],
+        "total_tokens_estimate": 46,
+        "prompt_digest": "sha256:3ad88509c22006f01c0173f865d8b7f3cb44c53a18feef62817b7e951e5c5cdd",
+        "finalization_digest": "sha256:01dc995f32206d61520d6580281c7803cc05381723be02e43c3c61266f4f3201"
+      }
+    },
+    {
+      "id": "wire-event-non-hex-digest",
+      "schema": "provider_wire_event.schema.json",
+      "reason": "non-hex character in digest",
+      "payload": {
+        "schema_version": "v1",
+        "event_type": "session_completed",
+        "seq": 8,
+        "at": "2026-12-15T10:00:07Z",
+        "stop_reason": "end_turn",
+        "final_text_digest": "sha256:gggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggg"
+      }
+    },
+    {
+      "id": "skill-bundle-bad-entry-digest",
+      "schema": "skill_bundle_manifest.schema.json",
+      "reason": "invalid nested skill digest",
+      "payload": {
+        "schema_version": "v1",
+        "bundle_id": "orch-builtin",
+        "bundle_version": "0.1.0",
+        "publisher": "academici/orch",
+        "license": "MIT OR Apache-2.0",
+        "archive_digest": "sha256:84f823b69f6f32dc2c3babf7d469d2967e748fac51351cf59410a998266ddb17",
+        "skills": [
+          {
+            "key": "research-method",
+            "version": "1.0.0",
+            "path": "skills/research-method/SKILL.md",
+            "digest": "sha256:not-a-digest",
+            "license": "MIT",
+            "roles": [
+              "researcher",
+              "executor"
+            ],
+            "requires": []
+          },
+          {
+            "key": "review-checklist",
+            "version": "1.0.0",
+            "path": "skills/review-checklist/SKILL.md",
+            "digest": "sha256:0f5ddf004cda0e9e7efe0ec05135efbf66392d2608faa013b75b2c65378c8ff8",
+            "license": "Apache-2.0",
+            "roles": [
+              "reviewer"
+            ],
+            "requires": [
+              "research-method"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "extra-field-digest-resource-ref-minimal",
+      "schema": "digest.schema.json",
+      "reason": "additionalProperties: false at root",
+      "payload": {
+        "schema_version": "v1",
+        "kind": "prompt",
+        "uri": "prompt://step/1",
+        "digest": "sha256:3ad88509c22006f01c0173f865d8b7f3cb44c53a18feef62817b7e951e5c5cdd",
+        "unexpected_extra_field": "nope"
+      }
+    },
+    {
+      "id": "extra-field-error-envelope-minimal",
+      "schema": "error_code.schema.json",
+      "reason": "additionalProperties: false at root",
+      "payload": {
+        "schema_version": "v1",
+        "code": "RATE_LIMITED",
+        "category": "backend",
+        "message": "provider rate limit reached",
+        "retryable": true,
+        "unexpected_extra_field": "nope"
+      }
+    },
+    {
+      "id": "extra-field-execution-spec-adhoc",
+      "schema": "execution_spec.schema.json",
+      "reason": "additionalProperties: false at root",
+      "payload": {
+        "schema_version": "v1",
+        "spec_id": "spec-adhoc-1",
+        "mode": "ad_hoc",
+        "origin": {
+          "source": "orch_cli",
+          "ref_id": "cli-local-1"
+        },
+        "tasks": [
+          {
+            "task_key": "T0",
+            "title": "Summarize repository layout",
+            "depends_on": [],
+            "profile": "researcher",
+            "instruction_text": "Inspect top-level files and report layout.",
+            "write_scope": [],
+            "checks": [],
+            "review_required": false
+          }
+        ],
+        "materials": [],
+        "limits": {
+          "max_attempts": 1,
+          "max_rework_rounds": 0,
+          "max_review_rounds": 0,
+          "timeout_seconds": 120
+        },
+        "spec_digest": "sha256:a69cb2fe1426f8fd2f2ba41f24ddc8186eacf52a7f45fa04ec8bf02f0724f817",
+        "unexpected_extra_field": "nope"
+      }
+    },
+    {
+      "id": "extra-field-advance-decision-run-stage",
+      "schema": "advance_decision.schema.json",
+      "reason": "additionalProperties: false at root",
+      "payload": {
+        "schema_version": "v1",
+        "task_key": "T1",
+        "expected_state_version": 4,
+        "action": "run_stage",
+        "advance_rule": "A1",
+        "stage_id": "execute",
+        "round_no": 1,
+        "reason_codes": [
+          "READY_FOR_EXECUTION"
+        ],
+        "cause_refs": [
+          {
+            "kind": "task",
+            "id": "T1"
+          }
+        ],
+        "decided_at": "2026-12-15T10:00:00Z",
+        "unexpected_extra_field": "nope"
+      }
+    },
+    {
+      "id": "extra-field-context-draft-valid",
+      "schema": "context_finalization.schema.json",
+      "reason": "additionalProperties: false at root",
+      "payload": {
+        "schema_version": "v1",
+        "kind": "context_draft",
+        "manifest_id": "cm-001",
+        "estimator_id": "cl100k_bytes_v1",
+        "total_token_limit": 32000,
+        "host_limits": {
+          "max_bytes": 65536,
+          "max_work_paths": 64
+        },
+        "blocks": [
+          {
+            "ordinal": 0,
+            "block_type": "task_contract",
+            "budget_class": "task",
+            "mandatory": true,
+            "source_ref": "task:T1",
+            "content_digest": "sha256:443eaedce89b9da9d06241e5260b6f73829d1a366965e0e545a7e03e35e4afb8",
+            "tokens_estimate": 42
+          }
+        ],
+        "host_inputs": [
+          {
+            "request_id": "req-readme",
+            "kind": "repo_file",
+            "mount": "repo",
+            "path": "README.md",
+            "required": false
+          }
+        ],
+        "draft_digest": "sha256:d9862ffa1955c21465be6d6c14de4efe9aaa2a0e0e47f66bd769d752de146a3d",
+        "unexpected_extra_field": "nope"
+      }
+    },
+    {
+      "id": "extra-field-context-finalization-valid",
+      "schema": "context_finalization.schema.json",
+      "reason": "additionalProperties: false at root",
+      "payload": {
+        "schema_version": "v1",
+        "kind": "context_finalization",
+        "manifest_id": "cm-001",
+        "estimator_id": "cl100k_bytes_v1",
+        "draft_digest": "sha256:d9862ffa1955c21465be6d6c14de4efe9aaa2a0e0e47f66bd769d752de146a3d",
+        "host_blocks": [
+          {
+            "request_id": "req-readme",
+            "status": "ok",
+            "resolved_path": "README.md",
+            "text_digest": "sha256:443eaedce89b9da9d06241e5260b6f73829d1a366965e0e545a7e03e35e4afb8",
+            "size_bytes": 13,
+            "tokens_estimate": 4
+          },
+          {
+            "request_id": "req-optional",
+            "status": "missing",
+            "resolved_path": null,
+            "text_digest": null,
+            "size_bytes": null,
+            "tokens_estimate": null
+          }
+        ],
+        "included_refs": [
+          "task:T1",
+          "host:req-readme"
+        ],
+        "excluded": [
+          {
+            "source_ref": "host:req-optional",
+            "reason": "host_missing"
+          }
+        ],
+        "total_tokens_estimate": 46,
+        "prompt_digest": "sha256:3ad88509c22006f01c0173f865d8b7f3cb44c53a18feef62817b7e951e5c5cdd",
+        "finalization_digest": "sha256:01dc995f32206d61520d6580281c7803cc05381723be02e43c3c61266f4f3201",
+        "unexpected_extra_field": "nope"
+      }
+    },
+    {
+      "id": "extra-field-wire-event-text-delta",
+      "schema": "provider_wire_event.schema.json",
+      "reason": "additionalProperties: false at root",
+      "payload": {
+        "schema_version": "v1",
+        "event_type": "text_delta",
+        "seq": 2,
+        "at": "2026-12-15T10:00:01Z",
+        "channel": "assistant",
+        "text": "Привет!",
+        "unexpected_extra_field": "nope"
+      }
+    },
+    {
+      "id": "extra-field-hook-decision-allow",
+      "schema": "hook_decision.schema.json",
+      "reason": "additionalProperties: false at root",
+      "payload": {
+        "schema_version": "v1",
+        "surface": "safe_dirs",
+        "mode": "strict",
+        "verdict": "allow",
+        "reason_code": null,
+        "user_message": null,
+        "agent_message": null,
+        "additional_context": null,
+        "unexpected_extra_field": "nope"
+      }
+    },
+    {
+      "id": "extra-field-skill-bundle-manifest-orch-builtin",
+      "schema": "skill_bundle_manifest.schema.json",
+      "reason": "additionalProperties: false at root",
+      "payload": {
+        "schema_version": "v1",
+        "bundle_id": "orch-builtin",
+        "bundle_version": "0.1.0",
+        "publisher": "academici/orch",
+        "license": "MIT OR Apache-2.0",
+        "archive_digest": "sha256:84f823b69f6f32dc2c3babf7d469d2967e748fac51351cf59410a998266ddb17",
+        "skills": [
+          {
+            "key": "research-method",
+            "version": "1.0.0",
+            "path": "skills/research-method/SKILL.md",
+            "digest": "sha256:1707a6ba2c66d54d9afb11fee1e0af370e18b270135b7be4d35be6fdb2e77bee",
+            "license": "MIT",
+            "roles": [
+              "researcher",
+              "executor"
+            ],
+            "requires": []
+          },
+          {
+            "key": "review-checklist",
+            "version": "1.0.0",
+            "path": "skills/review-checklist/SKILL.md",
+            "digest": "sha256:0f5ddf004cda0e9e7efe0ec05135efbf66392d2608faa013b75b2c65378c8ff8",
+            "license": "Apache-2.0",
+            "roles": [
+              "reviewer"
+            ],
+            "requires": [
+              "research-method"
+            ]
+          }
+        ],
+        "unexpected_extra_field": "nope"
+      }
+    },
+    {
+      "id": "extra-field-execution-origin",
+      "schema": "execution_spec.schema.json",
+      "reason": "additionalProperties: false in nested origin",
+      "payload": {
+        "schema_version": "v1",
+        "spec_id": "spec-adhoc-1",
+        "mode": "ad_hoc",
+        "origin": {
+          "source": "orch_cli",
+          "ref_id": "cli-local-1",
+          "extra": 1
+        },
+        "tasks": [
+          {
+            "task_key": "T0",
+            "title": "Summarize repository layout",
+            "depends_on": [],
+            "profile": "researcher",
+            "instruction_text": "Inspect top-level files and report layout.",
+            "write_scope": [],
+            "checks": [],
+            "review_required": false
+          }
+        ],
+        "materials": [],
+        "limits": {
+          "max_attempts": 1,
+          "max_rework_rounds": 0,
+          "max_review_rounds": 0,
+          "timeout_seconds": 120
+        },
+        "spec_digest": "sha256:a69cb2fe1426f8fd2f2ba41f24ddc8186eacf52a7f45fa04ec8bf02f0724f817"
+      }
+    },
+    {
+      "id": "extra-field-context-host-block",
+      "schema": "context_finalization.schema.json",
+      "reason": "additionalProperties: false in nested host_blocks",
+      "payload": {
+        "schema_version": "v1",
+        "kind": "context_finalization",
+        "manifest_id": "cm-001",
+        "estimator_id": "cl100k_bytes_v1",
+        "draft_digest": "sha256:d9862ffa1955c21465be6d6c14de4efe9aaa2a0e0e47f66bd769d752de146a3d",
+        "host_blocks": [
+          {
+            "request_id": "req-readme",
+            "status": "ok",
+            "resolved_path": "README.md",
+            "text_digest": "sha256:443eaedce89b9da9d06241e5260b6f73829d1a366965e0e545a7e03e35e4afb8",
+            "size_bytes": 13,
+            "tokens_estimate": 4,
+            "extra": true
+          },
+          {
+            "request_id": "req-optional",
+            "status": "missing",
+            "resolved_path": null,
+            "text_digest": null,
+            "size_bytes": null,
+            "tokens_estimate": null
+          }
+        ],
+        "included_refs": [
+          "task:T1",
+          "host:req-readme"
+        ],
+        "excluded": [
+          {
+            "source_ref": "host:req-optional",
+            "reason": "host_missing"
+          }
+        ],
+        "total_tokens_estimate": 46,
+        "prompt_digest": "sha256:3ad88509c22006f01c0173f865d8b7f3cb44c53a18feef62817b7e951e5c5cdd",
+        "finalization_digest": "sha256:01dc995f32206d61520d6580281c7803cc05381723be02e43c3c61266f4f3201"
+      }
+    },
+    {
+      "id": "extra-field-skill-entry",
+      "schema": "skill_bundle_manifest.schema.json",
+      "reason": "additionalProperties: false in nested skills entry",
+      "payload": {
+        "schema_version": "v1",
+        "bundle_id": "orch-builtin",
+        "bundle_version": "0.1.0",
+        "publisher": "academici/orch",
+        "license": "MIT OR Apache-2.0",
+        "archive_digest": "sha256:84f823b69f6f32dc2c3babf7d469d2967e748fac51351cf59410a998266ddb17",
+        "skills": [
+          {
+            "key": "research-method",
+            "version": "1.0.0",
+            "path": "skills/research-method/SKILL.md",
+            "digest": "sha256:1707a6ba2c66d54d9afb11fee1e0af370e18b270135b7be4d35be6fdb2e77bee",
+            "license": "MIT",
+            "roles": [
+              "researcher",
+              "executor"
+            ],
+            "requires": [],
+            "extra": "x"
+          },
+          {
+            "key": "review-checklist",
+            "version": "1.0.0",
+            "path": "skills/review-checklist/SKILL.md",
+            "digest": "sha256:0f5ddf004cda0e9e7efe0ec05135efbf66392d2608faa013b75b2c65378c8ff8",
+            "license": "Apache-2.0",
+            "roles": [
+              "reviewer"
+            ],
+            "requires": [
+              "research-method"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "bad-schema-version-digest-resource-ref-minimal",
+      "schema": "digest.schema.json",
+      "reason": "incompatible schema_version 'v2'",
+      "payload": {
+        "schema_version": "v2",
+        "kind": "prompt",
+        "uri": "prompt://step/1",
+        "digest": "sha256:3ad88509c22006f01c0173f865d8b7f3cb44c53a18feef62817b7e951e5c5cdd"
+      }
+    },
+    {
+      "id": "bad-schema-version-execution-spec-adhoc",
+      "schema": "execution_spec.schema.json",
+      "reason": "incompatible schema_version 'v2'",
+      "payload": {
+        "schema_version": "v2",
+        "spec_id": "spec-adhoc-1",
+        "mode": "ad_hoc",
+        "origin": {
+          "source": "orch_cli",
+          "ref_id": "cli-local-1"
+        },
+        "tasks": [
+          {
+            "task_key": "T0",
+            "title": "Summarize repository layout",
+            "depends_on": [],
+            "profile": "researcher",
+            "instruction_text": "Inspect top-level files and report layout.",
+            "write_scope": [],
+            "checks": [],
+            "review_required": false
+          }
+        ],
+        "materials": [],
+        "limits": {
+          "max_attempts": 1,
+          "max_rework_rounds": 0,
+          "max_review_rounds": 0,
+          "timeout_seconds": 120
+        },
+        "spec_digest": "sha256:a69cb2fe1426f8fd2f2ba41f24ddc8186eacf52a7f45fa04ec8bf02f0724f817"
+      }
+    },
+    {
+      "id": "bad-schema-version-advance-decision-run-stage",
+      "schema": "advance_decision.schema.json",
+      "reason": "incompatible schema_version 'v0'",
+      "payload": {
+        "schema_version": "v0",
+        "task_key": "T1",
+        "expected_state_version": 4,
+        "action": "run_stage",
+        "advance_rule": "A1",
+        "stage_id": "execute",
+        "round_no": 1,
+        "reason_codes": [
+          "READY_FOR_EXECUTION"
+        ],
+        "cause_refs": [
+          {
+            "kind": "task",
+            "id": "T1"
+          }
+        ],
+        "decided_at": "2026-12-15T10:00:00Z"
+      }
+    },
+    {
+      "id": "bad-schema-version-context-draft-valid",
+      "schema": "context_finalization.schema.json",
+      "reason": "incompatible schema_version 'v2'",
+      "payload": {
+        "schema_version": "v2",
+        "kind": "context_draft",
+        "manifest_id": "cm-001",
+        "estimator_id": "cl100k_bytes_v1",
+        "total_token_limit": 32000,
+        "host_limits": {
+          "max_bytes": 65536,
+          "max_work_paths": 64
+        },
+        "blocks": [
+          {
+            "ordinal": 0,
+            "block_type": "task_contract",
+            "budget_class": "task",
+            "mandatory": true,
+            "source_ref": "task:T1",
+            "content_digest": "sha256:443eaedce89b9da9d06241e5260b6f73829d1a366965e0e545a7e03e35e4afb8",
+            "tokens_estimate": 42
+          }
+        ],
+        "host_inputs": [
+          {
+            "request_id": "req-readme",
+            "kind": "repo_file",
+            "mount": "repo",
+            "path": "README.md",
+            "required": false
+          }
+        ],
+        "draft_digest": "sha256:d9862ffa1955c21465be6d6c14de4efe9aaa2a0e0e47f66bd769d752de146a3d"
+      }
+    },
+    {
+      "id": "bad-schema-version-context-finalization-valid",
+      "schema": "context_finalization.schema.json",
+      "reason": "incompatible schema_version '2'",
+      "payload": {
+        "schema_version": "2",
+        "kind": "context_finalization",
+        "manifest_id": "cm-001",
+        "estimator_id": "cl100k_bytes_v1",
+        "draft_digest": "sha256:d9862ffa1955c21465be6d6c14de4efe9aaa2a0e0e47f66bd769d752de146a3d",
+        "host_blocks": [
+          {
+            "request_id": "req-readme",
+            "status": "ok",
+            "resolved_path": "README.md",
+            "text_digest": "sha256:443eaedce89b9da9d06241e5260b6f73829d1a366965e0e545a7e03e35e4afb8",
+            "size_bytes": 13,
+            "tokens_estimate": 4
+          },
+          {
+            "request_id": "req-optional",
+            "status": "missing",
+            "resolved_path": null,
+            "text_digest": null,
+            "size_bytes": null,
+            "tokens_estimate": null
+          }
+        ],
+        "included_refs": [
+          "task:T1",
+          "host:req-readme"
+        ],
+        "excluded": [
+          {
+            "source_ref": "host:req-optional",
+            "reason": "host_missing"
+          }
+        ],
+        "total_tokens_estimate": 46,
+        "prompt_digest": "sha256:3ad88509c22006f01c0173f865d8b7f3cb44c53a18feef62817b7e951e5c5cdd",
+        "finalization_digest": "sha256:01dc995f32206d61520d6580281c7803cc05381723be02e43c3c61266f4f3201"
+      }
+    },
+    {
+      "id": "bad-schema-version-wire-event-session-started",
+      "schema": "provider_wire_event.schema.json",
+      "reason": "incompatible schema_version 'v2'",
+      "payload": {
+        "schema_version": "v2",
+        "event_type": "session_started",
+        "seq": 1,
+        "at": "2026-12-15T10:00:00Z",
+        "session_ref": "sess-001",
+        "model": "gpt-5",
+        "runtime_version": "0.1.0"
+      }
+    },
+    {
+      "id": "bad-schema-version-hook-decision-deny",
+      "schema": "hook_decision.schema.json",
+      "reason": "incompatible schema_version 1",
+      "payload": {
+        "schema_version": 1,
+        "surface": "git_guardrails",
+        "mode": "strict",
+        "verdict": "deny",
+        "reason_code": "GIT_FORCE_PUSH_BLOCKED",
+        "user_message": "Force push is blocked by host policy.",
+        "agent_message": "Do not run git push --force.",
+        "additional_context": null
+      }
+    },
+    {
+      "id": "bad-schema-version-skill-bundle-manifest-orch-builtin",
+      "schema": "skill_bundle_manifest.schema.json",
+      "reason": "incompatible schema_version 'v2'",
+      "payload": {
+        "schema_version": "v2",
+        "bundle_id": "orch-builtin",
+        "bundle_version": "0.1.0",
+        "publisher": "academici/orch",
+        "license": "MIT OR Apache-2.0",
+        "archive_digest": "sha256:84f823b69f6f32dc2c3babf7d469d2967e748fac51351cf59410a998266ddb17",
+        "skills": [
+          {
+            "key": "research-method",
+            "version": "1.0.0",
+            "path": "skills/research-method/SKILL.md",
+            "digest": "sha256:1707a6ba2c66d54d9afb11fee1e0af370e18b270135b7be4d35be6fdb2e77bee",
+            "license": "MIT",
+            "roles": [
+              "researcher",
+              "executor"
+            ],
+            "requires": []
+          },
+          {
+            "key": "review-checklist",
+            "version": "1.0.0",
+            "path": "skills/review-checklist/SKILL.md",
+            "digest": "sha256:0f5ddf004cda0e9e7efe0ec05135efbf66392d2608faa013b75b2c65378c8ff8",
+            "license": "Apache-2.0",
+            "roles": [
+              "reviewer"
+            ],
+            "requires": [
+              "research-method"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "missing-schema-version-error-envelope",
+      "schema": "error_code.schema.json",
+      "reason": "missing required schema_version",
+      "payload": {
+        "code": "RATE_LIMITED",
+        "category": "backend",
+        "message": "provider rate limit reached",
+        "retryable": true
+      }
+    },
+    {
+      "id": "digest-bool-as-integer",
+      "schema": "digest.schema.json",
+      "reason": "boolean must not satisfy integer field",
+      "payload": {
+        "schema_version": "v1",
+        "kind": "artifact",
+        "uri": "blob://workspace/art-001",
+        "digest": "sha256:443eaedce89b9da9d06241e5260b6f73829d1a366965e0e545a7e03e35e4afb8",
+        "size_bytes": true,
+        "media_type": "text/plain; charset=utf-8",
+        "version": "1.0.0"
+      }
+    },
+    {
+      "id": "error-code-unknown-enum",
+      "schema": "error_code.schema.json",
+      "reason": "unknown non-shared error code",
+      "payload": {
+        "schema_version": "v1",
+        "code": "PLAN_DB_ONLY_ERROR",
+        "category": "backend",
+        "message": "provider rate limit reached",
+        "retryable": true
+      }
+    },
+    {
+      "id": "error-details-float-rejected",
+      "schema": "error_code.schema.json",
+      "reason": "float forbidden in error details",
+      "payload": {
+        "schema_version": "v1",
+        "code": "CONTEXT_MANIFEST_TAMPERED",
+        "category": "validation",
+        "message": "host block digest mismatch",
+        "retryable": false,
+        "details": {
+          "request_id": "req-1",
+          "actual_bytes": 128,
+          "strict": true,
+          "previous_ref": null,
+          "latency": 1.25
+        }
+      }
+    },
+    {
+      "id": "execution-task-missing-instruction",
+      "schema": "execution_spec.schema.json",
+      "reason": "task requires instruction_ref or instruction_text",
+      "payload": {
+        "schema_version": "v1",
+        "spec_id": "spec-adhoc-1",
+        "mode": "ad_hoc",
+        "origin": {
+          "source": "orch_cli",
+          "ref_id": "cli-local-1"
+        },
+        "tasks": [
+          {
+            "task_key": "T0",
+            "title": "Summarize repository layout",
+            "depends_on": [],
+            "profile": "researcher",
+            "write_scope": [],
+            "checks": [],
+            "review_required": false
+          }
+        ],
+        "materials": [],
+        "limits": {
+          "max_attempts": 1,
+          "max_rework_rounds": 0,
+          "max_review_rounds": 0,
+          "timeout_seconds": 120
+        },
+        "spec_digest": "sha256:a69cb2fe1426f8fd2f2ba41f24ddc8186eacf52a7f45fa04ec8bf02f0724f817"
+      }
+    },
+    {
+      "id": "execution-spec-empty-tasks",
+      "schema": "execution_spec.schema.json",
+      "reason": "tasks minItems: 1",
+      "payload": {
+        "schema_version": "v1",
+        "spec_id": "spec-adhoc-1",
+        "mode": "ad_hoc",
+        "origin": {
+          "source": "orch_cli",
+          "ref_id": "cli-local-1"
+        },
+        "tasks": [],
+        "materials": [],
+        "limits": {
+          "max_attempts": 1,
+          "max_rework_rounds": 0,
+          "max_review_rounds": 0,
+          "timeout_seconds": 120
+        },
+        "spec_digest": "sha256:a69cb2fe1426f8fd2f2ba41f24ddc8186eacf52a7f45fa04ec8bf02f0724f817"
+      }
+    },
+    {
+      "id": "advance-decision-negative-state-version",
+      "schema": "advance_decision.schema.json",
+      "reason": "expected_state_version minimum 0",
+      "payload": {
+        "schema_version": "v1",
+        "task_key": "T1",
+        "expected_state_version": -1,
+        "action": "run_stage",
+        "advance_rule": "A1",
+        "stage_id": "execute",
+        "round_no": 1,
+        "reason_codes": [
+          "READY_FOR_EXECUTION"
+        ],
+        "cause_refs": [
+          {
+            "kind": "task",
+            "id": "T1"
+          }
+        ],
+        "decided_at": "2026-12-15T10:00:00Z"
+      }
+    },
+    {
+      "id": "advance-decision-non-utc-timestamp",
+      "schema": "advance_decision.schema.json",
+      "reason": "decided_at must be UTC Z timestamp",
+      "payload": {
+        "schema_version": "v1",
+        "task_key": "T1",
+        "expected_state_version": 4,
+        "action": "run_stage",
+        "advance_rule": "A1",
+        "stage_id": "execute",
+        "round_no": 1,
+        "reason_codes": [
+          "READY_FOR_EXECUTION"
+        ],
+        "cause_refs": [
+          {
+            "kind": "task",
+            "id": "T1"
+          }
+        ],
+        "decided_at": "2026-12-15T10:00:00+04:00"
+      }
+    },
+    {
+      "id": "context-finalization-empty-estimator-id",
+      "schema": "context_finalization.schema.json",
+      "reason": "estimator_id minLength 1",
+      "payload": {
+        "schema_version": "v1",
+        "kind": "context_finalization",
+        "manifest_id": "cm-001",
+        "estimator_id": "",
+        "draft_digest": "sha256:d9862ffa1955c21465be6d6c14de4efe9aaa2a0e0e47f66bd769d752de146a3d",
+        "host_blocks": [
+          {
+            "request_id": "req-readme",
+            "status": "ok",
+            "resolved_path": "README.md",
+            "text_digest": "sha256:443eaedce89b9da9d06241e5260b6f73829d1a366965e0e545a7e03e35e4afb8",
+            "size_bytes": 13,
+            "tokens_estimate": 4
+          },
+          {
+            "request_id": "req-optional",
+            "status": "missing",
+            "resolved_path": null,
+            "text_digest": null,
+            "size_bytes": null,
+            "tokens_estimate": null
+          }
+        ],
+        "included_refs": [
+          "task:T1",
+          "host:req-readme"
+        ],
+        "excluded": [
+          {
+            "source_ref": "host:req-optional",
+            "reason": "host_missing"
+          }
+        ],
+        "total_tokens_estimate": 46,
+        "prompt_digest": "sha256:3ad88509c22006f01c0173f865d8b7f3cb44c53a18feef62817b7e951e5c5cdd",
+        "finalization_digest": "sha256:01dc995f32206d61520d6580281c7803cc05381723be02e43c3c61266f4f3201"
+      }
+    },
+    {
+      "id": "wire-event-zero-seq",
+      "schema": "provider_wire_event.schema.json",
+      "reason": "seq minimum 1",
+      "payload": {
+        "schema_version": "v1",
+        "event_type": "text_delta",
+        "seq": 0,
+        "at": "2026-12-15T10:00:01Z",
+        "channel": "assistant",
+        "text": "Привет!"
+      }
+    },
+    {
+      "id": "hook-decision-invalid-verdict",
+      "schema": "hook_decision.schema.json",
+      "reason": "invalid verdict enum",
+      "payload": {
+        "schema_version": "v1",
+        "surface": "git_guardrails",
+        "mode": "strict",
+        "verdict": "block",
+        "reason_code": "GIT_FORCE_PUSH_BLOCKED",
+        "user_message": "Force push is blocked by host policy.",
+        "agent_message": "Do not run git push --force.",
+        "additional_context": null
+      }
+    },
+    {
+      "id": "skill-bundle-path-traversal",
+      "schema": "skill_bundle_manifest.schema.json",
+      "reason": "path traversal '..' forbidden",
+      "payload": {
+        "schema_version": "v1",
+        "bundle_id": "orch-builtin",
+        "bundle_version": "0.1.0",
+        "publisher": "academici/orch",
+        "license": "MIT OR Apache-2.0",
+        "archive_digest": "sha256:84f823b69f6f32dc2c3babf7d469d2967e748fac51351cf59410a998266ddb17",
+        "skills": [
+          {
+            "key": "research-method",
+            "version": "1.0.0",
+            "path": "../escape/SKILL.md",
+            "digest": "sha256:1707a6ba2c66d54d9afb11fee1e0af370e18b270135b7be4d35be6fdb2e77bee",
+            "license": "MIT",
+            "roles": [
+              "researcher",
+              "executor"
+            ],
+            "requires": []
+          },
+          {
+            "key": "review-checklist",
+            "version": "1.0.0",
+            "path": "skills/review-checklist/SKILL.md",
+            "digest": "sha256:0f5ddf004cda0e9e7efe0ec05135efbf66392d2608faa013b75b2c65378c8ff8",
+            "license": "Apache-2.0",
+            "roles": [
+              "reviewer"
+            ],
+            "requires": [
+              "research-method"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "skill-bundle-absolute-path",
+      "schema": "skill_bundle_manifest.schema.json",
+      "reason": "leading '/' forbidden in skill path",
+      "payload": {
+        "schema_version": "v1",
+        "bundle_id": "orch-builtin",
+        "bundle_version": "0.1.0",
+        "publisher": "academici/orch",
+        "license": "MIT OR Apache-2.0",
+        "archive_digest": "sha256:84f823b69f6f32dc2c3babf7d469d2967e748fac51351cf59410a998266ddb17",
+        "skills": [
+          {
+            "key": "research-method",
+            "version": "1.0.0",
+            "path": "/etc/passwd",
+            "digest": "sha256:1707a6ba2c66d54d9afb11fee1e0af370e18b270135b7be4d35be6fdb2e77bee",
+            "license": "MIT",
+            "roles": [
+              "researcher",
+              "executor"
+            ],
+            "requires": []
+          },
+          {
+            "key": "review-checklist",
+            "version": "1.0.0",
+            "path": "skills/review-checklist/SKILL.md",
+            "digest": "sha256:0f5ddf004cda0e9e7efe0ec05135efbf66392d2608faa013b75b2c65378c8ff8",
+            "license": "Apache-2.0",
+            "roles": [
+              "reviewer"
+            ],
+            "requires": [
+              "research-method"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "skill-bundle-invalid-semver",
+      "schema": "skill_bundle_manifest.schema.json",
+      "reason": "invalid SemVer format",
+      "payload": {
+        "schema_version": "v1",
+        "bundle_id": "orch-builtin",
+        "bundle_version": "v1.0",
+        "publisher": "academici/orch",
+        "license": "MIT OR Apache-2.0",
+        "archive_digest": "sha256:84f823b69f6f32dc2c3babf7d469d2967e748fac51351cf59410a998266ddb17",
+        "skills": [
+          {
+            "key": "research-method",
+            "version": "1.0.0",
+            "path": "skills/research-method/SKILL.md",
+            "digest": "sha256:1707a6ba2c66d54d9afb11fee1e0af370e18b270135b7be4d35be6fdb2e77bee",
+            "license": "MIT",
+            "roles": [
+              "researcher",
+              "executor"
+            ],
+            "requires": []
+          },
+          {
+            "key": "review-checklist",
+            "version": "1.0.0",
+            "path": "skills/review-checklist/SKILL.md",
+            "digest": "sha256:0f5ddf004cda0e9e7efe0ec05135efbf66392d2608faa013b75b2c65378c8ff8",
+            "license": "Apache-2.0",
+            "roles": [
+              "reviewer"
+            ],
+            "requires": [
+              "research-method"
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

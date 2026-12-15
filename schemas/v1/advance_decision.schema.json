@@ -1,0 +1,130 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://academici.dev/schemas/v1/advance_decision.schema.json",
+  "title": "AdvanceDecision",
+  "description": "Deterministic workflow transition decision produced by academici/orch and enforced by academici/planner or local orch hosts.",
+  "x-consumers": [
+    "orch",
+    "planner"
+  ],
+  "$ref": "#/$defs/AdvanceDecision",
+  "$defs": {
+    "AdvanceActionKind": {
+      "type": "string",
+      "enum": [
+        "run_stage",
+        "wait_for",
+        "accept",
+        "rework",
+        "create_followups",
+        "new_attempt",
+        "escalate",
+        "fail",
+        "integrate",
+        "done",
+        "noop"
+      ]
+    },
+    "CauseRef": {
+      "type": "object",
+      "required": [
+        "kind",
+        "id"
+      ],
+      "properties": {
+        "kind": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        }
+      },
+      "additionalProperties": false
+    },
+    "UtcTimestamp": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,9})?Z$"
+    },
+    "AdvanceDecision": {
+      "type": "object",
+      "required": [
+        "schema_version",
+        "task_key",
+        "expected_state_version",
+        "action",
+        "advance_rule",
+        "reason_codes",
+        "cause_refs",
+        "decided_at"
+      ],
+      "properties": {
+        "schema_version": {
+          "const": "v1"
+        },
+        "task_key": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "expected_state_version": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "action": {
+          "$ref": "#/$defs/AdvanceActionKind"
+        },
+        "advance_rule": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "stage_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "round_no": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1
+        },
+        "reason_codes": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "blocking_code": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "cause_refs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/CauseRef"
+          }
+        },
+        "decided_at": {
+          "$ref": "#/$defs/UtcTimestamp"
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}
