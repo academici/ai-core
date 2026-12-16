@@ -76,3 +76,23 @@ def test_offline_registry_loads_local_schemas_and_forbids_network(tmp_path: Path
         "$ref": "https://academici.dev/schemas/v1/sample.json",
     }
     ai_core.validate_instance({"ok": False}, ref_schema, registry=registry)
+
+
+def test_schemas_dir_stays_package_local_when_installed_from_wheel(tmp_path: Path) -> None:
+    """Installed wheel resolves bundled v1 schemas, keeps missing versions package-local, and honors root=."""
+    import importlib.util
+
+    fake_pkg = tmp_path / "site-packages" / "ai_core"
+    (fake_pkg / "_schemas" / "v1").mkdir(parents=True)
+    src_init = Path(__file__).resolve().parents[1] / "python" / "src" / "ai_core" / "__init__.py"
+    (fake_pkg / "__init__.py").write_text(src_init.read_text(encoding="utf-8"), encoding="utf-8")
+    spec = importlib.util.spec_from_file_location("_ai_core_wheel_probe", fake_pkg / "__init__.py")
+    assert spec is not None and spec.loader is not None
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+
+    assert mod.schemas_dir("v1") == fake_pkg / "_schemas" / "v1"
+    assert mod.schemas_dir("v2") == fake_pkg / "_schemas" / "v2"
+    assert not mod.schemas_dir("v2").exists()
+    custom_root = tmp_path / "custom"
+    assert mod.schemas_dir("v1", root=custom_root) == custom_root / "schemas" / "v1"

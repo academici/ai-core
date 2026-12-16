@@ -90,8 +90,12 @@ def repo_root() -> Path:
 
 def schemas_dir(version: str = SCHEMA_VERSION, *, root: Path | None = None) -> Path:
     """Return the directory for versioned JSON Schema files."""
-    base = repo_root() if root is None else root
-    return base / "schemas" / version
+    if root is not None:
+        return root / "schemas" / version
+    packaged_root = Path(__file__).resolve().parent / "_schemas"
+    if packaged_root.is_dir():
+        return packaged_root / version
+    return repo_root() / "schemas" / version
 
 
 def vectors_dir(version: str = SCHEMA_VERSION, *, root: Path | None = None) -> Path:
